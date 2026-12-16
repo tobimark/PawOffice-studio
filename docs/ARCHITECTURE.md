@@ -2,7 +2,7 @@
 
 ## 从输入到画面
 
-1. `src/page.mjs` 用 Rolldown 打包浏览器端，读取 `src/assets` 内的 24 个运行 GLB、照明表、样式与授权文本，嵌入一个 HTML。`build.mjs` 固定入口、路径排序与压缩参数，生成 `Workshop.html` 和 `catalog.json`。清单还覆盖 Blender 源文件、调色板、项目开发工具和锁文件。`tools/catalog-check.mjs` 按字节核对并重新打包对照。演练可以从本地文件启动。
+1. `src/page.mjs` 用 Rolldown 打包浏览器端，异步压缩 `src/assets` 内的 24 个 GLB，按输入顺序和照明表、样式、授权文本一同嵌入 HTML。`bundlePages` 在服务启动时只打包一次，按需生成的演练始终使用同版资产和普通离线入口，不包含评审室或实测片段。`build.mjs` 固定入口、路径排序与压缩参数，生成 `Workshop.html` 和 `catalog.json`。清单还覆盖 Blender 源文件、调色板、项目开发工具和锁文件。`tools/catalog-check.mjs` 按字节核对并重新打包对照。演练可以从本地文件启动。
 2. `src/server.mjs` 默认只监听 `127.0.0.1` 上的随机端口。检查 Host，POST 要求相同的 Origin 和 JSON。网页不开放任意文件服务。`GET /events` 首条是 `restore`，以后是带版本号的完整显示状态。`POST /command` 携带当前序号、必要的轮次 ID 和请求 ID。过期操作返回 409。浏览器中断后只恢复状态，决定不能重新发送。
 3. `src/workshop.js` 持有唯一的轮次控制器。只有它可以处理批准、问答、停止和最终判定。`src/claude.mjs` 创建独立样例并承接 CLI。`src/practice.js` 在内存运行明确标注的脚本。两者向同一控制器交付观察或请求。模型桩仅由测试入口注入。原生协议、退出条件和核验见 [运行时](AGENT_RUNTIME.md)。
 4. `src/client.js` 将快照投给房间，管理用户意图、表单草稿和回到原机位。`src/terminal.js` 负责投影台、主桌和读片器。`src/displays.js` 复用右墙和机体架。`src/glass.js` 将 CSS3D 设备面绑定到三维空间。镜头停稳才允许触发。读片器是独立的原生 dialog。代码文本经转义。
@@ -19,15 +19,27 @@
 | `npm run lab` | 内存工作室与只读时间轴 | 仅初始本机页面，无事件流或命令端点 | 可随时重开，参数不写回游戏 |
 | `npm run test:cli` | 本机 CLI 加模拟模型 | 只使用回环模拟响应 | 每次用新的测试目录，结果不冒充真实模型 |
 
-`src/.local/`、`.cache/`、`src/evidence/`、依赖和原生会话目录不属于交付源码清单。`tools/traces/harbour.json` 仅保存本次合成信标任务的匿名显示变化，已去除连接信息、会话和副本标识。没有把原始 CLI 消息写进离线页。新增回放应按样例逐项审阅，切勿自动收集用户会话。
+`src/.local/`、`.cache/`、`src/evidence/`、依赖和原生会话目录不属于交付源码清单。`tools/traces/harbour.json` 和 `tools/traces/audit.json` 仅保存两次合成信标任务的匿名显示变化，已去除连接信息、会话和副本标识。没有把原始 CLI 消息写进离线页。新增回放应按样例逐项审阅，切勿自动收集用户会话。
 
 ## 评审室
 
 - 启动 `npm run lab`，在浏览器打开输出地址。可附 `/#shot=halo&mark=approval&fixed&pause&seed=75`。三组镜头会进入同一待确认状态。近景 32.6°、双人 36.8°、全台 42°。可以单独调机位、皮普泊位、台灯强度和飞行速度。反引号键收折面板。
 - `npm run lab:recorded` 从实际 CLI 运行的确认页开始，按观测到的 84.586 秒时间轴重放至完成。设置 4 倍速或拖动时间轴。约 30 秒两席同时在岗，50 秒进入问答，63 秒可看待写差异，80 秒已收到试机。对照真实视频时注意影片含开场、阅读和验收，时间原点不同。
+- 同一菜单的“实测回放 · 核对行号与节拍”是另一份 86.379 秒的实测。约 30 秒阿卷与梭蟹并行，54 秒问答，68 秒待写，拖到末尾点击“查看成果”。这里能直接复现答复中的错误行号、真实测试与皮普的独立核对。
 - `定格事件` 冻结消息，机器人和环境仍能活动。`暂停` 冻结场景时间，单步推进 1/60 秒。定步下每个绘制帧走固定时长，种子控制串门和动作次序。原点重载后用同一串输入对比。拖时间轴恢复的是事件快照，机位、余动、音频与着色噪声不保证逐像素相同。
 - `tools/rehearsals.mjs` 用虚拟时钟和同一个内存控制器制作九条片段。`src/lab-bridge.js` 仅注入离线评审构建。`window.PawReview` 只在那里提供 `play`、`jump`、`camera`、`guide`、`perform`、`tune`、`step`、`inspect` 等调试操作。`tools/check-lab.mjs` 实际运行这些入口。正式模式不提供调试接口。
-- `node tools/compare.mjs` 汇集已有运行截图做联系表。每一格都能打开原画。`tools/capture.mjs` 记录真实浏览器画面与 Web Audio 输出，按原时间戳补帧，保留实际等待。拍摄与帧率测量分别运行。
+- `node tools/compare.mjs` 汇集已有运行截图做联系表。每一格都能打开原画。`node tools/compare.mjs iris angles` 只比较等候眼灯和机位。`tools/capture.mjs` 记录真实浏览器画面与 Web Audio 输出，按原时间戳补帧，保留实际等待。拍摄与帧率测量分别运行。
+- `npm run gallery` 用本地现存影片、截图和拍摄索引生成 `src/evidence/p1/index.html`。同时生成独立的 `Review-Workshop.html`，仅嵌入仓库中已核对的回放，不能从实拍目录导入未审阅的请求。Chrome 在断网环境核验章节跳转、图片解码、两个在岗工位、飞行、差异和查收。此命令不会执行实测任务或生成电影。
+- 评审室可用 `#track=audit&at=65050&shot=room&fold` 从第 65.05 秒跟皮普回台，用 `#track=take&at=30000&hold&shot=halo&fold` 保留两个在岗工位。`at` 接受该片段存在的状态名或毫秒偏移。`hold` 只定格事件，保留动作与镜头控制。回放不向人要求答复、重试或继续。用浏览器返回键可以回到实录。
+
+## 帧时间诊断
+
+- 正式离线页用 `npm run measure`、`npm run measure:soak` 或 `npm run measure:native` 测实际前景 rAF 间隔，包括空白对照、进场、全景和逐轮操作。单独运行，关闭录制与其他测试。长帧辅助信息来自 [Long Animation Frames API](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongAnimationFrameTiming)。最长的 rAF 间隔与浏览器报告的主线程长帧可能不同。
+- 如果遇到没有脚本归因的长帧，单独运行 `node tools/measure-p1.mjs --soak --clocks`。`tools/frame-watch.mjs` 同时记录 rAF 时间戳和实际进入回调的间隔、主线程长任务、四个 20 毫秒定时器中达到 65 毫秒的间隔。用事件所属阶段和起止时间比较重叠。诊断本身会增加负担，不作为正式性能成绩。
+- `node tools/profile-frames.mjs` 使用仅在评审室 `#profile` 开放的计时。每五帧以 [EXT_disjoint_timer_query_webgl2](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) 异步采样 GPU，保留支持情况及失效计数。CPU 包含模拟、上传与绘制提交，两个时长可重叠。`#profile` 不是性能验收入口。
+- `node tools/profile-start.mjs --p1-first` 提取本地 `studio-07` 标签下的发布页并对照首次操作。`node tools/profile-freight.mjs` 跟踪首批货物经过前后的 WebGL 编译。浏览器初始化时预备音频与首件货物的着色程序，声音在有效手势前不会接到输出。
+- `npm run test:light` 用同一时刻和同一个 GL 上下文，依次绘制原始路径、仅开启天空和灯光优化、加上房间深度层。比较整个帧缓冲的 RGBA 和几何计数。深度层必须逐字节保持颜色与透明度，并单独核算绘制与三角形。检查全景、各工位、密集工作和原画像素，不含 CSS 设备与字幕。
+- `node tools/profile-reader.mjs` 单独测 CSS 读片器。四次冷启动的次序为关闭准备、保留、保留、关闭。只改加载页鲸鱼背后的 4 像素虚化，正式读片器每次都检查虚化仍在。`windows` 给出每次点击前 22 毫秒至其后 550 毫秒内最长的帧间隔及位置，不等同于输入延迟。
 
 ## 修改路线
 
