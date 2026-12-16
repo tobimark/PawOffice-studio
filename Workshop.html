@@ -274,7 +274,10 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
   user-select:text;touch-action:pan-y;overflow:hidden
 }
 #reader[open]{display:flex;flex-direction:column}
-#reader::backdrop{background:#030912ab;backdrop-filter:blur(4px)}
+#reader::backdrop{background:#030912ab}
+/* Warm the reading glass over the small startup gradient. No extra layer
+   remains in the room, and the whale and the lettering stay in focus. */
+#load .opening,#reader::backdrop{backdrop-filter:blur(4px)}
 #reader header,#reader nav,#reader footer{display:flex;align-items:center;gap:15px;flex-shrink:0}
 #reader header{padding:18px 26px 15px;color:var(--cyan)}
 #reader header b{border-left:4px solid var(--gold);padding-left:12px}
