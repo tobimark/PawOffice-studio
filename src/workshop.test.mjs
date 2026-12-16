@@ -10,6 +10,30 @@ import {checkedChange,firstEdit,guidance} from './directions.js'
 
 const terminal=new Set(['failed','complete','cancelled'])
 const sending={action:'start',brief:'检查信标'}
+
+test('实测和演练回放逐帧只引导查看。皮普与工作台不要求人答复、重试或继续委托',async()=>{
+  const tracks=[...recordedTakes(),...await Promise.all(Object.keys(titles).map(name=>clip(name)))]
+  const phases=new Set()
+  for(const track of tracks)for(const {state} of track.frames){
+    const s={...state,config:{backend:'archive',model:''},source:'rehearsal',replay:track.source==='claude'?'实测':'演练'}
+    phases.add(s.status)
+    const desk=codeDesk(s,{},true),halo=codeHalo(s,{},true)
+    assert.match(desk,/只读回放/)
+    assert.doesNotMatch(desk+halo,/data-op="(?:compose|start|new|example)"/)
+    for(const place of ['room','desk','rack','halo','run'])for(const manual of [true,false]){
+      const card=guidance(s,{place,manual,slow:true})
+      assert(!card.actions.some(([key])=>key==='compose'))
+      assert.doesNotMatch(card.text,/再决定|需要你来选|停止本轮|下一轮还能|点「新会话」|确认演练|重试/)
+      if(needsDecision(s)){
+        assert.match(card.text,/只读回放/)
+        assert.equal(card.target,'halo')
+        assert.equal(card.actions[0][0],place==='halo'&&manual?
+          ({approval:'diff',permission:'sample',question:'question'})[s.status]:'halo')
+      }
+    }
+  }
+  for(const phase of ['permission','question','approval','complete','failed','cancelled','stopping'])assert(phases.has(phase))
+})
 const toolGate={kind:'AskUserQuestion',questions:[{question:'如何处理？',multiSelect:false,options:[{label:'修复'},{label:'不改'}]}]}
 const make=app=>(action,extra={})=>{
   const {id,gate,seq}=app.snapshot()

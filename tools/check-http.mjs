@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {request} from 'node:http'
 import {listen} from '../src/server.mjs'
-import {page} from '../src/page.mjs'
+import {page,hash,bundlePages} from '../src/page.mjs'
 import {seed,describeFile} from '../src/beacon.js'
 
 const exercise=async app=>{
@@ -73,4 +73,15 @@ for(const lab of [true,false]){
 await assert.rejects(listen({html:'x',lab:true}),/离线/)
 await assert.rejects(listen({html:'x',backend:'archive',legacy:true,lab:true}),/离线/)
 await assert.rejects(page(false,{lab:true}),/离线/)
+// The cached trial is always the ordinary offline product, including when
+// the server's root is live, a legacy lamp session or a lab with recordings.
+const reference=hash(await page(true))
+for(const opts of [{},{legacy:true},{lab:true,take:{name:'TRIAL_PRIVATE_TEST'}}]){
+  const {html,rehearsal}=await bundlePages(!!opts.lab,opts)
+  assert.equal(html.includes('const LAB_TRACKS='),!!opts.lab)
+  assert.equal(html.includes('TRIAL_PRIVATE_TEST'),!!opts.lab)
+  assert.equal(html.includes('const OFFLINE=true,'),!!opts.lab)
+  assert.equal(html.includes('LEGACY=true;'),!!opts.legacy)
+  assert.equal(hash(rehearsal()),reference)
+}
 console.log('Loopback checks OK. No provider started. No command or event routes for lab and rehearsal pages.')

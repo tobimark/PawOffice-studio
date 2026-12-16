@@ -127,7 +127,7 @@ const REVIEW=(()=>{
   function setLabel(){
     get('play').textContent=paused?'继续':'暂停'
     get('hold').textContent=hold?'继续事件':'定格事件'
-    get('mode').textContent=track?'只读回放 · '+track.label:'本地操作 · 仅内存'
+    get('mode').textContent=track?(track.source==='rehearsal'?'只读演练回放 · ':'只读 · ')+track.label:'本地操作 · 仅内存'
     get('hold').disabled=get('scrub').disabled=!track
     lab.dataset.playback=String(!!track)
     document.body.toggleAttribute('data-playback',!!track)
@@ -244,6 +244,7 @@ const REVIEW=(()=>{
       if(paused)args.set('pause','1');else args.delete('pause')
       if(track)args.set('track',track.name);else args.delete('track')
       args.delete('mark')
+      args.delete('at');args.delete('hold')
       location.hash=args.toString();location.reload()
     })
     for(const [k,label] of Object.entries({fov:'镜头',x:'横移',y:'高度',light:'台灯',travel:'飞速'})){
@@ -258,8 +259,15 @@ const REVIEW=(()=>{
       get('angles').append(b)
     }
     get('fixed').checked=fixed
-    if(tracks.has(args.get('track')))play(args.get('track'))
-    else if(tracks.has('take'))play('take')
+    // A link from the film gallery can open a recorded moment. Resolve
+    // only a packaged track, then a state it contains or a numeric offset.
+    // Holding the event leaves camera controls and character motion active.
+    const selected=tracks.get(args.get('track'))??tracks.get('take')
+    if(selected){
+      const at=args.get('at')
+      const when=selected.frames.some(f=>f.state.status===at)?at:/^\d{1,8}$/.test(at)?Number(at):0
+      play(selected.name,when,args.has('hold'))
+    }
     if([...get('mark').options].some(o=>o.value&&o.value===args.get('mark')))jump(args.get('mark'))
     if(Object.hasOwn(shots,args.get('shot')))camera(args.get('shot'))
     if(args.has('fold'))fold()

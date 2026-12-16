@@ -1,4 +1,5 @@
-// Play and seek each locally recorded MP4. No live server or paid requests.
+// Play and seek each locally recorded MP4, then enter three interactive
+// moments in the packaged review. No live server or paid requests.
 import {chromium} from 'playwright'
 import {file} from '../src/page.mjs'
 import {fileURLToPath} from 'node:url'
@@ -48,6 +49,44 @@ try{
       assert.deepEqual(actual,[1920,1080])
     }
     console.log(await tab.innerText(),await shots.count(),'stills, seek ok')
+  }
+  const visits=p.locator('#visits a')
+  assert.equal(await visits.count(),3)
+  const photograph=async name=>p.screenshot({path:fileURLToPath(file('evidence/p1/'+name+'.png'))})
+  for(const [i,status] of ['working','approval','complete'].entries()){
+    await visits.nth(i).click()
+    await p.waitForSelector('body[data-playback] #lab[data-fold]',{timeout:50000})
+    assert.match(await p.title(),/^回放 · 实测/)
+    if(i===1){
+      await p.waitForSelector('body[data-status=approval][data-pip=halo][data-pip-flight=true]')
+      await p.waitForSelector('body[data-pip-flight=false] #pip-guide [data-guide=halo]')
+      assert.match(await p.locator('#pip-guide p').innerText(),/只读回放/)
+      await photograph('visit-flight')
+      await p.locator('#pip-guide [data-guide=halo]').click()
+    }
+    await p.waitForSelector('body[data-status='+status+'] #halo.near')
+    const state=await p.evaluate(()=>PawReview.inspect())
+    assert.equal(state.track,i===0?'take':'audit')
+    assert.equal(state.hold,i!==1)
+    if(i===0){
+      assert.equal(state.playhead,30000)
+      assert.equal(await p.locator('#halo .seat.running').count(),2)
+      await photograph('visit-both')
+    }else if(i===1){
+      assert(await p.locator('#halo [data-op=approve]').isDisabled())
+      await p.locator('#halo [data-op=diff]').click()
+      await p.waitForSelector('#reader .source-code')
+      assert.match(await p.locator('#reader h2').innerText(),/只读回放/)
+    }else{
+      assert.equal(await p.locator('#halo [data-op=compose]').count(),0)
+      await p.locator('#halo [data-op=results]').click()
+      await p.waitForSelector('#reader .checked')
+      assert.match(await p.locator('#reader .checked').innerText(),/第 3 行.*第 8 拍/)
+      await photograph('visit-result')
+    }
+    console.log('Offline review:',state.track,status,state.playhead)
+    await p.goBack()
+    await p.waitForSelector('#visits')
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

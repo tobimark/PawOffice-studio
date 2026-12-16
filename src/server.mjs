@@ -9,7 +9,7 @@ import {team,artwork} from './team.mjs'
 import {openClaude,localModels} from './host.mjs'
 import {workshop} from './workshop.js'
 import {codeProject} from './claude.mjs'
-import {page,file} from './page.mjs'
+import {bundlePages,page,file} from './page.mjs'
 
 // Store data in one private, fixed file. Neither the client nor Claude can
 // choose paths, execute source code, or overwrite an unrelated pending file.
@@ -40,7 +40,8 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   legacy=false,fixture,fixtureCli=false,models,lab=false,take}={}){
   if(lab&&(backend!=='archive'||legacy||fixture))throw Error('评审模式只能使用离线演练。')
   const offline=!legacy&&backend==='archive'
-  html??=await page(offline,{legacy,lab,take})
+  let rehearsal=()=>page(true)
+  if(html==null)({html,rehearsal}=await bundlePages(offline,{legacy,lab,take}))
   const peers=new Set()
   const push=state=>{
     observe(state)
@@ -68,7 +69,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
         // Each preview tab has a private in-memory rehearsal, even when the
         // regular workroom is connected to the operator's Claude session.
         res.setHeader('Content-Type','text/html; charset=utf-8')
-        try{return end(200,await (trial??=page(true)))}
+        try{return end(200,await (trial??=rehearsal()))}
         catch{trial=null;return end(500,'Rehearsal unavailable')}
       }
       if(req.url==='/events'&&!offline){

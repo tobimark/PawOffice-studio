@@ -204,7 +204,7 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     clock=s.t
     if(!card)return
     const decision=needsDecision(job)
-    if(active(job)&&!nudged&&clock-lastEvent>20&&stationary()&&!manual&&!route&&!quietMode){
+    if(active(job)&&!job.replay&&!nudged&&clock-lastEvent>20&&stationary()&&!manual&&!route&&!quietMode){
       nudged=slow=true;refresh()
     }
     if(once&&clock>=showAt+9.2&&!box.matches(':hover,:focus-within'))once=false

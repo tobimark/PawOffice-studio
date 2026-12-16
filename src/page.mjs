@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {readFile} from 'node:fs/promises'
+import {gzip} from 'node:zlib'
+import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {rolldown} from 'rolldown'
@@ -34,12 +36,22 @@ export const models={
   "Kiln": "assets/Kiln",
   "Octo": "assets/Octo"
 }
-export async function page(local=false,{legacy=false,lab=false,take}={}){
+const compress=promisify(gzip)
+
+export async function page(local=false,opts){
+  return (await bundlePages(local,opts)).html
+}
+
+// Keep the game and its independent rehearsal on the same asset revision.
+// No disk access, compression or JS build runs on the first rehearsal GET.
+export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
   if(lab&&(!local||legacy))throw Error('评审工具只能装载到离线页。')
-  const pack={assets:{},...JSON.parse(read('lighting.json'))}
-  for(const [name,path] of Object.entries(models)){
-    pack.assets[name]=gzipSync(readFileSync(file(path+'.glb')),{level:9}).toString('base64')
-  }
+  // Promise.all retains the input order even if the largest model finishes last.
+  const assets=Object.fromEntries(await Promise.all(Object.entries(models).map(async ([name,path])=>{
+    const bytes=await readFile(file(path+'.glb'))
+    return [name,(await compress(bytes,{level:9})).toString('base64')]
+  })))
+  const pack={assets,...JSON.parse(read('lighting.json'))}
   const license=read('../node_modules/zod/LICENSE').trim().replaceAll('\r','')
   const header=read('licenses.txt')+'\n/*!'+license+'*/\nconst PACK='+JSON.stringify(pack)+';'
   const bundle=await rolldown({input:fileURLToPath(file('client.js')),platform:'browser'})
@@ -50,7 +62,8 @@ export async function page(local=false,{legacy=false,lab=false,take}={}){
     script=output[0].code
   }finally{await bundle.close()}
   const template=read('./engine/index.html')
-  const flags='const OFFLINE='+!!local+', LEGACY='+!!legacy+';'
+  const style=read('./engine/style.css')+read('panel.css')+read('terminal.css')
+  const labStyle=lab?read('lab.css'):''
   let instrumentation=''
   if(lab){
     const {rehearsals}=await import('../tools/rehearsals.mjs')
@@ -58,6 +71,12 @@ export async function page(local=false,{legacy=false,lab=false,take}={}){
     if(take)tracks.push(...[take].flat())
     instrumentation='const LAB_TRACKS='+JSON.stringify(tracks).replaceAll('<','\\u003c')+';\n'+read('lab-bridge.js')
   }
-  return template.replace('/*STYLE*/',()=>read('./engine/style.css')+read('panel.css')+read('terminal.css')+(lab?read('lab.css'):''))
-    .replace('/*APP*/',()=>header+'\n'+flags+'\n'+instrumentation+'\n'+script.replaceAll('</script','<\\/script'))
+  const client=script.replaceAll('</script','<\\/script')
+  function render(trial){
+    const flags='const OFFLINE='+!!(trial||local)+', LEGACY='+!!(!trial&&legacy)+';'
+    return template.replace('/*STYLE*/',()=>style+(trial?'':labStyle))
+      .replace('/*APP*/',()=>header+'\n'+flags+'\n'+(trial?'':instrumentation)+'\n'+client)
+  }
+  const html=render(false)
+  return {html,rehearsal:()=>local&&!lab&&!legacy?html:render(true)}
 }

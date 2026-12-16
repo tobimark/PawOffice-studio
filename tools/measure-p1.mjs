@@ -9,6 +9,7 @@ const html=file('../Workshop.html'),root=file('evidence/p1/')
 mkdirSync(root,{recursive:true})
 const soak=process.argv.includes('--soak')
 const full=process.argv.includes('--native')
+const watch=process.argv.includes('--clocks')
 const viewport={width:1920,height:1080}
 const chrome=await chromium.launch({channel:'chrome',headless:true})
 const report={sha256:hash(readFileSync(html)),browser:chrome.version(),viewport,pixel:full?1:2,
@@ -16,7 +17,8 @@ const report={sha256:hash(readFileSync(html)),browser:chrome.version(),viewport,
   segments:[],memory:[],errors:[]}
 const page=await chrome.newPage({offline:true,viewport})
 const client=await page.context().newCDPSession(page)
-const filename=soak?(full?'soak-native':'soak'):full?'native':'performance'
+const filename=(soak?(full?'soak-native':'soak'):full?'native':'performance')+(watch?'-clocks':'')
+let clocks
 const save=()=>writeFileSync(new URL(filename+'.json',root),JSON.stringify(report,null,2)+'\n')
 const wait=ms=>page.waitForTimeout(ms)
 const key=k=>page.keyboard.press(k)
@@ -32,6 +34,7 @@ const memory=async name=>{
     ...dom,bodyNodes:await page.locator('*').count(),layouts:values.LayoutCount,taskSeconds:+values.TaskDuration.toFixed(2)})
 }
 const capture=async (name,act)=>{
+  clocks?.mark(name)
   await page.evaluate(()=>{
     const a=window.rafLog=[]
     requestAnimationFrame(function tick(t){
@@ -65,6 +68,11 @@ page.setDefaultTimeout(40000)
 try{
   await client.send('Performance.enable')
   await capture('blank',()=>wait(3000))
+  if(watch){
+    clocks=await (await import('./frame-watch.mjs')).watchFrames(page)
+    report.clocks=clocks.result
+    clocks.mark('loading')
+  }
   const start=performance.now()
   await page.goto(html.href,{waitUntil:'domcontentloaded'})
   await status('idle')
@@ -120,8 +128,8 @@ try{
       await status('approval');await wait(1800)
     })
     await capture('decision-'+i,async()=>{
-      await key('3');await ready('halo');await wait(1200)
-      await hit('diff');await wait(1200)
+      await key('3');await ready('halo');clocks?.mark('halo-ready-'+i);await wait(1200)
+      await hit('diff');clocks?.mark('diff-ready-'+i);await wait(1200)
       await key('Escape');await wait(300)
       await hit('approve');await status(mode===2?'failed':'complete')
       await wait(2000)
@@ -149,4 +157,12 @@ try{
   report.totalFrames=measured.reduce((n,s)=>n+s.frames,0)
   console.log(filename,report.totalSeconds,'measured seconds',report.weightedFPS,'fps')
   save()
-}finally{await chrome.close()}
+}finally{
+  await chrome.close()
+  if(clocks){
+    await clocks.close()
+    save()
+    assert(!report.clocks.events.some(e=>e.name==='worker-error'),'A diagnostic clock failed')
+    console.log('Clock incidents outside loading:',report.clocks.events.filter(e=>e.phase!=='loading').length)
+  }
+}

@@ -1,5 +1,5 @@
-// Compare the actual WebGL output of both shader paths, with no simulation,
-// texture refresh, CSS or camera movement between the two draws in a pair.
+// Compare the original renderer, light culling alone, and light culling with
+// room depth. No simulation, texture refresh, CSS or camera movement in a set.
 import {chromium} from 'playwright'
 import {file,page} from '../src/page.mjs'
 import {writeFileSync,mkdirSync} from 'node:fs'
@@ -49,17 +49,36 @@ async function pair(label){
         m.needsUpdate=true
       })
     }
-    const capture=optimized=>{
+    const layers=stage.roomDepth
+    if(layers.length!==6)throw Error('Unexpected room shell. Recheck which surfaces occlude the room.')
+    const visible=layers.filter(n=>n.visible)
+    let depthCalls=0,depthTriangles=0
+    for(const n of layers){
+      if(n.geometry!==n.parent.geometry||n.material.colorWrite||!n.material.depthWrite||n.castShadow)
+        throw Error('A depth layer changed the colour or shadow pass')
+      n.visible=false
+      n.onBeforeRender=()=>{
+        depthCalls++
+        depthTriangles+=(n.geometry.index?.count??n.geometry.attributes.position.count)/3
+      }
+    }
+    const capture=(optimized,image=true)=>{
       sky.renderOrder=optimized?original:-2
       for(const set of changes)set(optimized)
       stage.draw(view.t)
       const rgba=new Uint8Array(w*h*4)
       gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
       const {calls,triangles}=renderer.info.render
-      return {rgba,calls,triangles,image:renderer.domElement.toDataURL().split(',')[1]}
+      return {rgba,calls,triangles,image:image?renderer.domElement.toDataURL().split(',')[1]:null}
     }
-    const a=capture(false),b=capture(true)
-    if(a.calls!==b.calls||a.triangles!==b.triangles)throw Error('Different geometry')
+    const a=capture(false),lit=capture(true,false)
+    for(const n of visible)n.visible=true
+    const b=capture(true)
+    if(a.calls!==lit.calls||a.triangles!==lit.triangles||
+        b.calls!==a.calls+depthCalls||b.triangles!==a.triangles+depthTriangles)throw Error('Different colour geometry')
+    for(let i=0;i<lit.rgba.length;i++){
+      if(lit.rgba[i]!==b.rgba[i])throw Error('The room depth prepass changed an RGBA value at byte '+i)
+    }
     let mae=0,max=0,changed=0,over8=0,alpha=0
     const coarse=new Map()
     for(let i=0;i<a.rgba.length;i+=4){
@@ -78,7 +97,8 @@ async function pair(label){
     }
     return {before:a.image,after:b.image,dimensions:[w,h],materials:changes.length,variants,t:view.t,
       pixel:view.pixel,shot:view.shot,alpha,changed,over8,max,mae:mae/(w*h*3),
-      regions:Object.fromEntries(coarse),calls:a.calls,triangles:a.triangles}
+      regions:Object.fromEntries(coarse),calls:a.calls,triangles:a.triangles,depthCalls,depthTriangles,
+      submittedCalls:b.calls,submittedTriangles:b.triangles}
   })
   const {before,after,...stats}=result
   audit.pairs.push({label,...stats})
@@ -86,32 +106,43 @@ async function pair(label){
     writeFileSync(new URL(label+'-'+key+'.png',dir),Buffer.from(data,'base64'))
   }
   writeFileSync(new URL('results.json',dir),JSON.stringify(audit,null,2))
-  console.log(label,'at',stats.t.toFixed(2),stats.calls,'calls',stats.materials,'materials',
+  console.log(label,'at',stats.t.toFixed(2),stats.calls,'calls +',stats.depthCalls,'depth',stats.materials,'materials',
     stats.changed,'changed. Peak',stats.max,'over 8:',stats.over8,'RGB MAE:',stats.mae.toFixed(7))
   assert.deepEqual(stats.dimensions,[size.width,size.height])
   assert(stats.materials>10)
+}
+async function both(label){
+  await pair(label)
+  await p.keyboard.press('p')
+  await p.keyboard.press('p')
+  await p.waitForFunction(()=>PawReview.inspect().pixel===1)
+  await pair(label==='room'?'native':label+'-native')
+  await p.keyboard.press('p')
+  await p.waitForFunction(()=>PawReview.inspect().pixel===2)
 }
 try{
   await p.goto(tmp.href+'#profile&shot=room&pause&fixed&fold&seed='+audit.seed)
   await p.waitForFunction(()=>window.PawReview?.ready&&PawReview.inspect())
   await step(207)
-  await pair('room')
+  await both('room')
+  await p.keyboard.press('p')
+  await p.waitForFunction(()=>PawReview.inspect().pixel===3)
+  await pair('room-3x')
   await p.keyboard.press('p')
   await p.keyboard.press('p')
-  await p.waitForFunction(()=>PawReview.inspect().pixel===1)
-  await pair('native')
-  await p.keyboard.press('p')
+  await p.waitForFunction(()=>PawReview.inspect().pixel===2)
   await p.evaluate(()=>{PawReview.camera('halo');PawReview.jump('approval')})
   await step(180)
-  await pair('decision')
+  await both('decision')
   await p.evaluate(()=>{PawReview.camera('room');PawReview.play('burst',5200)})
   await step(110)
-  await pair('crew')
+  await both('crew')
   for(const shot of ['forge','archive','edit','run','rover','kite','screen','sky','desk','duo']){
     await p.evaluate(shot=>PawReview.camera(shot),shot)
     await step(4)
-    await pair(shot)
+    await both(shot)
   }
+  assert.equal(audit.pairs.find(x=>x.label==='native').depthCalls,6)
   assert(audit.pairs.some(x=>x.variants))
   assert.deepEqual(audit.errors,[])
   for(const item of audit.pairs){

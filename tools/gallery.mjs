@@ -1,7 +1,8 @@
 // A portable, offline viewer for the local acceptance evidence. It never
 // launches a service or a model. Only trusted static labels enter the HTML.
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
-import {file} from '../src/page.mjs'
+import {file,page} from '../src/page.mjs'
+import {recordedTakes} from './rehearsals.mjs'
 import assert from 'node:assert/strict'
 const dir=file('evidence/p1/')
 mkdirSync(dir,{recursive:true})
@@ -56,6 +57,9 @@ add('pip','皮普的故障导览','从找伙伴和校准开始。保留手头的
 add('claude-desk','桌边的第三个示例','较早一次实测。记录了真实的长问题，之后调过选项布局与皮普眼灯。',study,true)
 add('claude-team','并行复核实测','指定两位前台子任务分别检索和复核，再追问是否修复。评审室中的实测回放来自这次会话。',study,true)
 if(!clips.length)throw Error('暂时没有实录。可先运行 npm run film:pip 录制离线演练。')
+// Keep the interactive companion self-contained. Only the two checked,
+// redacted timelines in source control may enter this standalone file.
+writeFileSync(url('Review-Workshop.html'),await page(true,{lab:true,take:recordedTakes()}))
 const html=`<!doctype html>
 <html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>潮汐工坊 · 试玩实录</title>
@@ -65,7 +69,9 @@ a{color:inherit;text-underline-offset:.27em;text-decoration-color:#719f99}a:hove
 button{color:inherit;background:transparent;font:inherit;cursor:pointer;border:none}
 :focus-visible{outline:2px solid #ffc477;outline-offset:3px}
 header,footer,.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header{margin-bottom:20px} header a{padding:9px 16px;border:1px solid #39625d;border-radius:4px;text-decoration:none}
+header{margin-bottom:20px} header>a{padding:9px 16px;border:1px solid #39625d;border-radius:4px;text-decoration:none}
+#visits{display:flex;align-items:center;gap:8px 18px;font-size:15px;flex-wrap:wrap}
+#visits span{color:#8fe5cb;font-size:14px}#visits a{white-space:nowrap}
 .tag{color:#79e3ce;font:600 14px/1.5 Consolas,monospace;letter-spacing:.14em}
 #proof{border-left:3px solid #78dfc8;background:#10292e;padding:15px 20px;margin-top:18px}
 #proof a{display:inline-block;margin-right:22px}
@@ -91,6 +97,10 @@ footer{padding-top:12px;border-top:1px solid #29505a;font-size:14px}
 </style></head>
 <body>
 <header><div><div class="tag">PAWOFFICE STUDIO　/　P1</div><h1>潮汐工坊 · 试玩实录</h1></div>
+<div id="visits"><span>3D 实测回放 · 只读</span>
+<a href="Review-Workshop.html#track=take&amp;at=30000&amp;hold&amp;shot=halo&amp;fold">看两席接单</a>
+<a href="Review-Workshop.html#track=audit&amp;at=65050&amp;shot=room&amp;fold">跟皮普回台</a>
+<a href="Review-Workshop.html#track=audit&amp;at=complete&amp;hold&amp;shot=halo&amp;fold">核对交付</a></div>
 <a href="../../../Workshop.html">进入离线演练 ↗</a></header>
 <nav aria-label="选择实录"></nav>
 <main><div>
@@ -102,7 +112,8 @@ footer{padding-top:12px;border-top:1px solid #29505a;font-size:14px}
 <a href="lab/audit-facts.png">原话与核对结果 ↗</a><a href="lab/audit-diff.png">行号与差异 ↗</a><a href="lab/audit-file.png">实际文件 ↗</a></div>
 </div><aside><h2 id="title"></h2><p id="lead"></p><div id="jump" aria-label="跳到片段"></div></aside></main>
 <section><h2>运行画面</h2><p>点开查看 1920 × 1080 原图。</p><div id="shots"></div></section>
-<footer><span class="tag">TIDE WORKSHOP　/　07</span><p>Chrome 现场采集 · 游戏原声 · 30 帧录像。性能另行测量。</p></footer>
+<footer><span class="tag">TIDE WORKSHOP　/　07</span><p>Chrome 现场采集 · 游戏原声 · 30 帧录像。性能另行测量。</p>
+<p>页面上方的 3D 回放用新版画面重现两次真实委托的时序。点左上角的 ＋ 调时间和镜头。按浏览器返回键回到此页。回放不调用模型，不能提交决定。</p></footer>
 <script>
 const clips=`+JSON.stringify(clips)+`
 const q=s=>document.querySelector(s),video=q('video'),nav=q('nav'),jump=q('#jump'),shots=q('#shots')

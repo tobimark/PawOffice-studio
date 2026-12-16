@@ -61,6 +61,34 @@ function radial(){
   return new T.CanvasTexture(c.canvas)
 }
 
+// A depth prepass for the large, opaque room shell. Keep the original
+// colour pass and its ordering, including materials sharing an edge. Share
+// the same geometry and parent transform. Do not copy textures or geometry,
+// participate in the shadow map, pick a target or touch transparent objects.
+function depthShell(shell){
+  const plates=[]
+  const mask=new T.MeshBasicMaterial({colorWrite:false})
+  for(const name of ['Deck','Industry']){
+    const group=shell.getObjectByName(name)
+    for(const n of group?.children??[]){
+      const m=n.material
+      if(!n.isMesh||n.isSkinnedMesh||n.isInstancedMesh||n.morphTargetInfluences||
+        !m?.isMeshStandardMaterial||m.transparent||m.opacity!==1||m.side!==T.FrontSide||
+        m.alphaTest||m.displacementMap||m.polygonOffset||!m.depthWrite||!m.depthTest||
+        m.depthFunc!==T.LessEqualDepth||!['Enamel','Gunmetal','Bakelite'].includes(m.name))continue
+      const layer=new T.Mesh(n.geometry,mask)
+      layer.name='Room depth · '+n.name
+      layer.matrixAutoUpdate=false
+      layer.raycast=()=>{}
+      layer.renderOrder=-10
+      layer.visible=false
+      n.add(layer)
+      plates.push(layer)
+    }
+  }
+  return plates
+}
+
 export async function createStage(canvas,pack,qa,report) {
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,preserveDrawingBuffer:qa,powerPreference:'high-performance'})
   performance.mark('webgl')
@@ -153,6 +181,9 @@ export async function createStage(canvas,pack,qa,report) {
   function resize(w,h,pixel){
     camera.aspect=w/h;camera.updateProjectionMatrix()
     lens.size(w,h,pixel)
+    // At small target sizes, the extra vertices can cost more than the
+    // saved shading. The smallest measured win was at 960 x 540.
+    for(const n of roomDepth)n.visible=rt.width*rt.height>=960*540
   }
   performance.mark('environment')
   await report(.32,'唤醒成员')
@@ -171,6 +202,7 @@ export async function createStage(canvas,pack,qa,report) {
     return [name,gltf]
   })))
   performance.mark('models')
+  const roomDepth=depthShell(resources.Deck.scene)
   const obj=name=>scene.getObjectByName(name)
   const aerial=obj('Aerial'),pip=obj('Pip')
   function shadow(w,h,opacity){
@@ -218,7 +250,7 @@ export async function createStage(canvas,pack,qa,report) {
     renderer.render(scene,camera)
     lens.draw()
   }
-  return {focus,lens,renderer,camera,scene,pip,aerial,resources,obj,glow,ground,resize,draw,rt,bay,shadow,key,rim,materialize,paintChips}
+  return {focus,lens,renderer,camera,scene,pip,aerial,resources,obj,glow,ground,resize,draw,rt,bay,shadow,key,rim,materialize,paintChips,roomDepth}
 }
 
 // Three r187 sets IncidentLight.visible to false only for zero RGB from

@@ -35,6 +35,11 @@ const places={pip:'皮普 · 问路或看进度　H',halo:'中央投影台 · �
   body:'机体架',lamp:'开关台灯',cookie:'蘸块饼干',rook:'铆钉 · 打个招呼',whale:'听鲸歌'}
 export function pointAt(job,key){
   const k=shortcuts[key]||key
+  if(job.replay){
+    if(k==='Mica'||k==='desk')return '米卡 · 回看委托'
+    if(k==='halo')return '中央投影台 · 回看当时的工作'
+    if(k==='rack')return '右墙 · 声音与显示'
+  }
   if(k==='Mica'&&active(job))return '米卡 · 主会话　看进度'
   if(k==='desk'||k==='Mica')return '米卡 · '+(job.status==='complete'?'查收结果':active(job)?'本轮委托':needsDecision(job)?'等待答复':'写委托')
   if(k==='halo'&&needsDecision(job))return '中央投影台 · '+({permission:'确认发送',question:'回答米卡',approval:'核对改动'})[job.status]
@@ -73,6 +78,11 @@ export function firstMiss(t){
 function explainPlace(job,place,{mode='',confirm=''}={}){
   const t=job.project?.test
   const seat=nearby(place)
+  if(job.replay){
+    if(place==='rack')return card('place','rack','回放不连接模型。点「校准」可以调声音和像素。',hall,room,help)
+    if(place==='desk')return card('place','desk','这是录下的委托。回放只读，可以去中央台看当时的工作。',hall,job.project?sample:record,help)
+    if(place==='halo')return card('place','halo','这是当时的分工和回报。用左上角的时间轴回看过程。',record,crew,room)
+  }
   if(seat){
     const c=currentChild(job,seat.id)
     const role=c?seat.label+' · '+(badge[seatState(job,seat.id)]||'待命')+'。':seat.label+'没有接到子任务。'
@@ -111,11 +121,17 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
 }
 export function guidance(job,{lost=false,more=false,manual=false,place='room',slow=false,mode,confirm}={}){
   if(lost)return card('lost','home','和工作室断开了。正在重连，暂时无法确认进度。',room)
+  if(job.replay&&needsDecision(job)){
+    const here=manual&&place==='halo'
+    const [what,read]=job.status==='question'?['提问',['question','完整问题']]:
+      job.status==='approval'?['改动提议',diff]:['发送范围',sample]
+    return card('ask','halo','只读回放。'+(here?'这是当时的'+what+'，不需要你操作。':'来中央台看看米卡当时的'+what+'。'),
+      here?read:['halo','看'+what],...(here?[room]:[]))
+  }
   const limit=timeLimit(job)
   const expiry=limit?'本轮到 '+limit+' 自动停止。':''
   if(manual&&place==='halo'&&needsDecision(job)){
     const offline=job.source==='rehearsal'
-    if(job.replay)return card('ask','halo','这里只回放当时的请求。决定键已锁定。可以用评审室里的时间轴前后查看。',job.status==='approval'?diff:sample,room)
     if(confirm==='cancel')return card('ask','halo','停止会撤销待批操作。要继续核对当前请求，点「返回」。',record,room)
     if(job.status==='permission')return card('ask','halo',offline?
       '点「开始演练」只在内存运行。想换场景就点「取消」，回桌边用 ↻ 切换。':
@@ -129,7 +145,7 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   if(job.status==='permission')return card('ask','halo',job.source==='rehearsal'?'先到投影台确认演练。这里不会调用模型。':'米卡在等你确认发送范围。跟我去中央台。',hall)
   if(job.status==='approval')return card('ask','halo','米卡想'+(job.gate?.kind==='Write'?'写入':'修改')+' signal.js。到台前看看差异，再决定。'+expiry,['halo','核对改动'])
   if(job.status==='question')return card('ask','halo','米卡有个问题，需要你来选。'+expiry,['halo','去回答'])
-  if(job.status==='stopping')return card('wait','home','已发出停止请求，等会话退出。',place==='halo'?record:hall)
+  if(job.status==='stopping')return card('wait','home',job.replay?'回放到停止请求，接下来核对已完成的操作。':'已发出停止请求，等会话退出。',place==='halo'?record:hall)
   if(more==='crew')return card('crew','home','工位灯亮起表示接到了任务。设备也会响应其他伙伴的操作。',
     ...seats.filter(s=>s.shot!==place).map(s=>[s.shot,s.label+' · '+s.duty]),help)
   if(more)return card('help','home','想看哪里？我带你去。到各处都能按 H 问我。',
@@ -139,6 +155,13 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
     if(focus)return focus
   }
   const test=job.project?.test
+  if(job.replay&&!active(job)&&job.status!=='complete'){
+    if(job.status==='failed'&&job.issue==='verification'&&test)
+      return card('error','run','这是当时的试机。'+firstMiss(test),tests,['run','看试机台'],record)
+    if(job.status==='failed')return card('error','halo','这次工作未能完成。回看记录找原因。',record,hall)
+    if(job.status==='cancelled')return card('rest','home',job.started?'这轮当时被中止了。看看停止前的工作。':'这次委托在发出前取消了。',record,hall)
+    return card('hello','desk','这是只读回放。用左上角的时间轴查看工作过程。',hall,help)
+  }
   if(active(job)){
     const running=job.children.filter(c=>c.status==='running')
     const seat=stationFor(running.find(c=>c.role)?.role)
@@ -146,10 +169,10 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
     const what=current?(who(current.actor)+'正在'+(labels[current.kind]||'操作')+'。'):''
     const failed=job.children.findLast(c=>c.status==='failed')
     if(failed&&!current&&!running.length)return card('trouble','home',(stationFor(failed.role)?.label||'一个子任务')+'没能完成，米卡这轮还在进行。',record,hall)
-    if(slow&&!manual)return card('slow','home','还没收到新回报。可以去看记录，或到投影台停止本轮。',record,hall)
+    if(slow&&!manual&&!job.replay)return card('slow','home','还没收到新回报。可以去看记录，或到投影台停止本轮。',record,hall)
     if(seat)return card('work',manual?seat.shot:'home',what+'米卡派出的子任务有 '+running.length+' 个在工作。',[seat.shot,'去找'+seat.label],['halo','看分工'],record,crew)
     if(test&&!test.ok&&!current)return card('work','run',firstMiss(test)+'米卡这轮还没结束。',tests,record,hall)
-    return card('work','home',what||(running.length?'另有 '+running.length+' 个子任务在线。':'在等米卡回报。想停止本轮，去投影台。'),['halo','查看进度'],record,help)
+    return card('work','home',what||(running.length?'另有 '+running.length+' 个子任务在线。':job.replay?'这段在等米卡回报。可以拖动左上角的时间轴。':'在等米卡回报。想停止本轮，去投影台。'),['halo','查看进度'],record,help)
   }
   if(job.status==='failed'){
     if(job.project?.error)return card('error','desk','这个副本无法核对。去米卡桌边点「新会话」，换份样例。',desk,record)
@@ -166,8 +189,9 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
     const denied=job.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='denied')
     const changed=job.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done')
     const words=changed&&test?.ok?'信标通过试机了。'+(checkedChange(job)||'来看看变了哪一拍。'):
-      denied&&!changed?'写入已拒绝。来核对文件和米卡的回报。':test&&!test.ok?'米卡回来了。'+firstMiss(test):'米卡带回了结果。下一轮还能接着聊。'
-    return card(test&&!test.ok?'notice':'delivery','report',words,results,...(test?.actual?.length?[['screen','看信标']]:[]),next)
+      denied&&!changed?'写入已拒绝。来核对文件和米卡的回报。':test&&!test.ok?'米卡回来了。'+firstMiss(test):
+      job.replay?'这是当时的结果。来看看协作记录。':'米卡带回了结果。下一轮还能接着聊。'
+    return card(test&&!test.ok?'notice':'delivery','report',words,results,...(test?.actual?.length?[['screen','看信标']]:[]),job.replay?record:next)
   }
   return card('hello','desk','我是皮普。点电脑找米卡写委托，按 H 随时叫我。',['desk','写委托'],help)
 }

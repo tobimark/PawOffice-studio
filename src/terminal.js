@@ -52,10 +52,13 @@ function preview(lines,max=4){
 export function codeDesk(s,ui,close){
   const offline=s.source==='rehearsal'
   if(!close){
-    const text=busy(s)?stateText(s):s.status==='complete'?'查收结果':s.status==='failed'?'调整委托':'写委托　↵'
+    const text=busy(s)?stateText(s):s.status==='complete'?'查收结果':s.replay?'回看委托':s.status==='failed'?'调整委托':'写委托　↵'
     return '<div class="dark terminal">'+paw+'<b>'+text+'</b><small>'+source(s)+'</small></div>'
   }
   const header='<strong>07</strong><span class="byline">米卡 · '+source(s)+'</span>'+gap+b('pip','皮普 H')+b('halo','投影 ↗')+b('rack','线路 ↗')
+  if(s.replay)return section(header,title(outcome(s))+'<div class="brief">'+clean(s.brief)+'</div>'+
+    hint('只读回放。左上角的时间轴可以回看这次委托。'),
+    back+gap+b('record','记录')+b('sample','看样例')+(s.status==='complete'?btn('results','查看成果'):btn('halo','去投影台')))
   if(busy(s))return section(header,title(stateText(s))+'<div class="brief">'+clean(s.brief)+'</div>'+
     hint(needsDecision(s)?'请到中央台查看。离开和等待都不会自动同意。':'分工与回报在中央台，按 H 请皮普带路。'),
     back+gap+b('record','记录')+btn('halo','去投影台'))
@@ -135,7 +138,7 @@ export function codeHalo(s,ui,close){
     const sum=s.status==='idle'?'六个工位':n+' 执行 / '+s.children.length+' 已派'
     return pane('<div class="keyrow ink"><b class="tap">'+clean(line)+'</b><small>'+sum+'</small></div>'+roster(s),
       active(s)?b('cancel','停止')+b('record','记录')+btn('back','看现场 ↗'):
-      s.status==='stopping'?b('record','停止中…'):s.status==='idle'?b('visits','跟拍串门　J')+btn('desk','去写委托 ↗'):btn('main','返回'+(needsDecision(s)?'确认':'结果')))
+      s.status==='stopping'?b('record','停止中…'):s.status==='idle'?b('visits','跟拍串门　J')+btn('desk',s.replay?'回看委托 ↗':'去写委托 ↗'):btn('main','返回'+(needsDecision(s)?'确认':'结果')))
   }
   if(s.status==='permission'){
     const model=s.config.model||s.defaultModel||'本机默认'
@@ -164,7 +167,8 @@ export function codeHalo(s,ui,close){
   const summary=s.reason||s.summary||''
   const row=title(outcome(s))+'<div class="copy">'+prose(summary)+'</div>'+
     hint((t?'试机　'+t.passed+' / '+t.total+'　·　':'')+scope(s))
-  return pane(row,b('record','记录')+(t?.actual?.length?b('screen','看信标'):'')+(s.status==='complete'?b('compose','继续委托'):b('desk','调整委托'))+(s.project?btn('results','查看成果'):''))
+  const follow=s.replay?b('ledger','看分工'):s.status==='complete'?b('compose','继续委托'):b('desk','调整委托')
+  return pane(row,b('record','记录')+(t?.actual?.length?b('screen','看信标'):'')+follow+(s.project?btn('results','查看成果'):''))
 }
 
 const beats=(test,expected)=>'<div class="pulses">'+test.map((v,i)=>'<i title="第 '+(i+1)+' 拍 · tick='+i+'" class="'+(expected&&v!==expected[i]?'miss ': '')+(v===2?'bright':v===1?'dim':v<0?'off':'')+'">'+(v<0?'×':v)+'</i>').join('')+'</div>'

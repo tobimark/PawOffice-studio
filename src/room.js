@@ -147,7 +147,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       return
     }
     if(code){
-      if(change&&status==='planning')voice.say('Mica',snapshot.source==='rehearsal'?'本地演练开始。':'收到。我来接手。',s.t,2.4)
+      if(change&&status==='planning')voice.say('Mica',snapshot.replay?'这是当时的委托。':snapshot.source==='rehearsal'?'本地演练开始。':'收到。我来接手。',s.t,2.4)
       if(started&&stationFor(started.role)){
         dispatchAt=s.t;dispatchTo=started.role
         voice.say(started.role,'收到，'+started.description.slice(0,19)+(started.description.length>19?'…':'。'),s.t,2.6)
