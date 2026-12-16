@@ -14,7 +14,7 @@ const REVIEW=(()=>{
   let api,rig,lab,track,index=0,playhead=0,hold=false,seeking=false,info,last,paint=0,preview='',ready=false
   const get=id=>lab.querySelector('#lab-'+id)
   const timings=[]
-  let probe
+  let probe,iris='amber'
   // Opt-in lab instrumentation. A GPU elapsed query is asynchronous and
   // overlaps CPU submission. Do not add these times to estimate frame rate.
   function costs({stage}){
@@ -134,6 +134,7 @@ const REVIEW=(()=>{
   }
   function adjust(guide){
     guide.speed=controls.travel
+    guide.iris=iris
     if(preview)guide.target=preview
   }
   function tune(delta){
@@ -194,12 +195,14 @@ const REVIEW=(()=>{
       '<select id="lab-speed" aria-label="播放速度"></select></div>'+
       '<div><select id="lab-actor" aria-label="角色"></select><select id="lab-pose" aria-label="动作"></select><button id="lab-act">做动作</button></div>'+
       '<div><select id="lab-spot" aria-label="皮普泊位"></select><button id="lab-interact">回到手动演练</button></div>'+
-      '<details><summary>构图与节奏 · 三种试拍</summary><div id="lab-angles"></div><section id="lab-tune"></section></details>'+
+      '<details><summary>构图与节奏 · 三种试拍</summary><div id="lab-angles"></div><section id="lab-tune"></section>'+
+      '<label>等候眼灯 <select id="lab-iris"></select></label></details>'+
       '<div><label>种子 <input id="lab-seed" type="number" min="1"></label><button id="lab-reseed">从零重载</button></div>'+
       '<pre id="lab-stats"></pre></div>'
     document.body.append(lab)
     const options=(id,map)=>get(id).replaceChildren(...Object.entries(map).map(([v,label])=>new Option(label,v)))
     options('shot',shots)
+    options('iris',{amber:'琥珀 · 当前',original:'原青',copper:'浓橙'})
     options('track',Object.fromEntries(LAB_TRACKS.map(t=>[t.name,t.label])))
     options('mark',{'':'定位状态',permission:'发送前',working:'子任务',question:'追问',approval:'等写入',load:'高负荷',failed:'试机失败',complete:'成果',cancelled:'中止',denied:'拒绝',stop:'停止中'})
     options('speed',{'0.25':'¼ ×','0.5':'½ ×','1':'1 ×','2':'2 ×','4':'4 ×'})
@@ -210,6 +213,7 @@ const REVIEW=(()=>{
     const change=(id,fn)=>get(id).addEventListener('change',()=>fn(get(id).value))
     const click=(id,fn)=>get(id).addEventListener('click',fn)
     change('actor',poses)
+    change('iris',v=>{iris=v})
     change('spot',v=>{preview=v})
     change('shot',camera)
     change('track',v=>play(v))
@@ -264,6 +268,7 @@ const REVIEW=(()=>{
   }
   return {connect,advance,adjust,sample,setup(o){rig=o;if(args.has('profile'))probe=costs(o)},now:()=>now,clock,
     profile:()=>probe?.flush(),get profileStage(){return probe?rig.stage:undefined},
+    get iris(){return rig.stage.obj('PipOptics').children.find(m=>m.material?.name==='Aqua').material.emissive.getHexString()},
     random(){rand=(Math.imul(rand,1664525)+1013904223)>>>0;return rand/4294967296},
     get ready(){return ready},get light(){return controls.light},get locked(){return lock},get seeking(){return seeking},
     get playback(){return !!track},camera,play,jump,perform,step,tune,meter,

@@ -2,6 +2,7 @@
 // deliberately has no submit, switch backend, answer, grant or stop verbs.
 import {active,needsDecision,seats,stationFor} from './roles.js'
 import {currentChild,deviceFor,seatState} from './signals.js'
+import {seed,testSignal} from './beacon.js'
 
 const desk=['desk','去米卡桌边'],hall=['halo','去投影台'],help=['more','找设备'],record=['record','查看记录']
 const tests=['tests','逐拍核对'],room=['room','回全景'],results=['results','查看成果'],next=['compose','继续委托']
@@ -42,12 +43,32 @@ export function pointAt(job,key){
   if(seat)return seat.label+' · '+seat.job+'　'+(badge[seatState(job,seat.id)]||'待命')
   return places[k]||''
 }
+const level=v=>v<0?'越界':v===0?'熄灭':v===1?'微亮':'点亮'
+const original=testSignal(seed)
+export function firstEdit(file){
+  // Before the first +/- entry, both sides have the same line numbers.
+  const first=file?.lines?.findIndex(line=>line.op!==' ')
+  return first>=0?'首处差异在第 '+(first+1)+' 行。':''
+}
+// The agent can locate a bug correctly but misquote a line or beat. Provide
+// an independent reading, without rewriting the answer or trusting its text.
+export function checkedChange(job){
+  const project=job.project,file=project?.files?.find(f=>f.name==='signal.js')
+  const t=project?.test
+  if(job.status!=='complete'||project?.error||!file||file.before!==seed||
+      !t?.actual?.length||t.actual.length!==original.actual.length||file.hash&&file.hash!==t.hash)return ''
+  const location=firstEdit(file)
+  if(!location)return '与初始样例相同。'+firstMiss(t)
+  const i=t.actual.findIndex((v,n)=>v!==original.actual[n])
+  const change=i<0?'前两轮节拍没有变化。':
+    '第 '+(i+1)+' 拍（tick='+i+'）由'+level(original.actual[i])+'变为'+level(t.actual[i])+'。'
+  return '对照初始样例，'+location+change
+}
 export function firstMiss(t){
   if(!t?.actual?.length)return ''
   const i=t.actual.findIndex((v,i)=>v!==t.expected[i])
   if(i<0)return t.ok?'两轮节拍已经对齐。':'前两轮对齐，长时间试机还有问题。'
-  const name=v=>v<0?'越界':v===0?'熄灭':v===1?'微亮':'点亮'
-  return '第 '+(i+1)+' 拍应'+name(t.expected[i])+'，实测'+name(t.actual[i])+'。'
+  return '第 '+(i+1)+' 拍应'+level(t.expected[i])+'，实测'+level(t.actual[i])+'。'
 }
 function explainPlace(job,place,{mode='',confirm=''}={}){
   const t=job.project?.test
@@ -101,9 +122,9 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
       '点「允许本轮」才会发给模型，可能计费。只允许查样例、派只读任务和试机。写入还会单独问你。',sample,room)
     if(job.status==='question')return card('ask','halo',
       '逐题选择或自己填写。完整问题里有选项说明，返回后保留草稿。答复不会授权写入。'+expiry,['question','完整问题'],record,room)
-    if(job.status==='approval')return card('ask','halo',offline?
-      '先看改动。「模拟同意」只改内存。拒绝后仍能查看米卡的回报。':
-      '先核对差异。「允许一次」只批准这次写入。拒绝后本轮不能再写入。'+expiry,diff,record,room)
+    if(job.status==='approval')return card('ask','halo',firstEdit(job.gate?.preview)+(offline?
+      '「模拟同意」只改内存。拒绝后仍能查看米卡的回报。':
+      '「允许一次」只批准这次写入。拒绝后本轮不能再写入。'+expiry),diff,record,room)
   }
   if(job.status==='permission')return card('ask','halo',job.source==='rehearsal'?'先到投影台确认演练。这里不会调用模型。':'米卡在等你确认发送范围。跟我去中央台。',hall)
   if(job.status==='approval')return card('ask','halo','米卡想'+(job.gate?.kind==='Write'?'写入':'修改')+' signal.js。到台前看看差异，再决定。'+expiry,['halo','核对改动'])
@@ -144,7 +165,7 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   if(job.status==='complete'){
     const denied=job.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='denied')
     const changed=job.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done')
-    const words=changed&&test?.ok?'信标通过试机了。来看看变了哪一拍。':
+    const words=changed&&test?.ok?'信标通过试机了。'+(checkedChange(job)||'来看看变了哪一拍。'):
       denied&&!changed?'写入已拒绝。来核对文件和米卡的回报。':test&&!test.ok?'米卡回来了。'+firstMiss(test):'米卡带回了结果。下一轮还能接着聊。'
     return card(test&&!test.ok?'notice':'delivery','report',words,results,...(test?.actual?.length?[['screen','看信标']]:[]),next)
   }

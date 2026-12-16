@@ -35,8 +35,9 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
   box-shadow:3px 3px 0 #0c171f;z-index:-1
 }
 #pip-guide header,#pip-guide footer{display:flex;align-items:center;gap:8px;color:var(--lamp)}
-#pip-guide header b{font-size:.92em;letter-spacing:.13em}
+#pip-guide header b{font-size:.92em;letter-spacing:.13em;white-space:nowrap}
 #pip-guide header small{font-size:.73em;opacity:.83;letter-spacing:.05em;margin-left:auto}
+#pip-guide header small::after{content:'　/　H'}
 #pip-guide p{margin:4px 0 11px;text-wrap:pretty}
 #pip-guide .eye{width:29px;height:22px;filter:drop-shadow(0 1px 5px #a5ffe94d)}
 #pip-guide footer{flex-wrap:wrap}
@@ -52,6 +53,22 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 }
 #pip-guide[data-anchored=false]{width:clamp(252px,20vw,335px);font-size:clamp(13px,1vw,17px)}
 #pip-guide[data-anchored=false][data-kind=ask] p{font-size:.94em}
+/* The glass occupies the middle 56.4% of a 16:9 desk window. Even at
+   1024px keep Pip's buttons and shadow outside its title and round number. */
+@media(max-width:1270px) and (min-aspect-ratio:6/5){
+  body[data-shot=halo] #pip-guide[data-anchored=false]{
+    width:clamp(148px,calc(21.7vw - 26px),252px);padding:8px 10px 10px;
+  }
+  body[data-shot=halo] #pip-guide :is(header,footer){gap:5px}
+  body[data-shot=halo] #pip-guide footer button{padding-inline:6px}
+}
+@media(max-width:1000px){
+  body[data-shot=desk] #pip-guide[data-anchored=false]{width:clamp(170px,calc(28vw - 26px),252px)}
+  body[data-shot=halo] #pip-guide header .eye{display:none}
+}
+@media(max-width:1090px){
+  body[data-shot=halo] #pip-guide header small::after{content:none}
+}
 #desk .terminal{gap:8px}
 #desk .terminal svg{height:97px}
 #desk .terminal small{font:600 39px "Microsoft YaHei UI";letter-spacing:3px;color:#99d9c8}
@@ -60,6 +77,8 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #desk .top .byline{white-space:nowrap;letter-spacing:0}
 #desk .top:has(.byline) button{padding-inline:7px}
 #desk .copy{max-height:111px}
+#halo .top:has(.pending-count){gap:8px;white-space:nowrap;font-size:19px;letter-spacing:0}
+#halo .top:has(.pending-count) small{font-size:18px}
 #halo .gate-pair{display:flex;gap:14px;align-items:center;margin-left:35px;padding-left:28px;border-left:2px solid #68c0ba55}
 #halo .gate-pair [data-op=discard]{color:#ffcbab}
 #halo .gate-pair [data-op=discard]:hover,#halo .gate-pair [data-op=discard]:focus-visible{color:#10202a}
@@ -135,6 +154,11 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #reader .sample-head h2{margin-bottom:4px}
 #reader .sample-head button{color:var(--cyan);border:1px solid #397479;font-size:.87em}
 #reader .source-code{font-size:1.06em;line-height:2}
+#reader .numbered [data-line]::before{
+  content:attr(data-line);display:inline-block;width:3ch;white-space:pre;text-align:right;
+  margin-right:1.2ch;padding-right:1.2ch;border-right:1px solid #34606a;color:#89b7b7;user-select:none
+}
+#reader .source-code [data-line]::before{width:7.5ch}
 #reader .source-code .plus{background:#15583e7a}
 #reader .source-code .minus{background:#83292c7a}
 #reader .pulses{display:grid;grid-template-columns:repeat(16,1fr);gap:clamp(2px,.4vw,8px)}
@@ -148,6 +172,8 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #reader .pulses i:nth-child(8){box-shadow:inset -3px 0 #ffc074}
 #reader .report{margin:12px 0;padding:8px 15px;border-left:2px solid var(--gold)}
 #reader .report b,#reader li b{color:var(--white)}
+#reader .checked{border-color:var(--cyan);background:#14413969;color:#d9f4e2}
+#reader .checked b{color:var(--cyan)}
 #reader .report p{margin:2px 0 0}
 #reader .full-question{font-weight:600;color:var(--white)}
 #reader li{padding:9px 0;display:grid;grid-template-columns:6em 8em 1fr 5em;gap:0 8px;border-top:1px solid var(--line)}

@@ -57,7 +57,32 @@ const visit=place=>see('#'+place+'.near')
 const status=name=>see('body[data-status='+name+']')
 const ready=()=>see('#halo.near [data-ready]')
 const shot=async label=>{await page.screenshot({path:dest(label+'.png')});console.log(label,history.at(-1)?.status)}
+async function checkCorners(id,formats){
+  for(const [width,height] of [...formats,[1280,720]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+    const [a,b]=await Promise.all([page.locator('#'+id+'.near').boundingBox(),page.locator('#pip-guide').boundingBox()])
+    for(const box of [a,b])assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,
+      'Outside '+width+'×'+height+' '+id+' '+JSON.stringify(box))
+    assert(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,
+      'Pip covered '+id+' '+width+'×'+height)
+    if(width!==1280)await shot('fit-'+id+'-'+width)
+  }
+}
 const latest=()=>history.at(-1)
+async function tabSignal(label,hex){
+  assert.equal(await page.title(),label+' · 控制器测试 · PawOffice · 潮汐工坊')
+  const icon=page.locator('head link[rel="icon"]')
+  assert.equal(await icon.count(),1)
+  const url=await icon.getAttribute('href')
+  assert(url.startsWith('data:image/svg+xml,')&&decodeURIComponent(url).includes(hex))
+  assert(await page.evaluate(async src=>{
+    const img=new Image()
+    img.src=src
+    await img.decode()
+    return img.naturalWidth>0
+  },url))
+}
 const reconnect=async()=>{
   app.disconnect()
   await page.waitForSelector('#desk[data-lost]',{state:'attached'})
@@ -90,6 +115,9 @@ try{
   await see('#pip-guide')
   await guide('desk')
   await visit('desk')
+  await key('h');await see('#pip-guide[data-kind=place]')
+  await checkCorners('desk',[[800,600],[1366,768]])
+  await key('h')
   const prompt='请查阅信标\n  第 8 拍\n\t不自动修复'
   await page.locator('#brief').fill(prompt)
   await hit('start')
@@ -134,6 +162,7 @@ try{
     assert(b.x+b.width<primary.x)
   }
   await shot('03-safe-target')
+  await tabSignal('等你核对写入','#ffc267')
   assert.match(await page.locator('#halo .top').innerText(),/14:02:07/)
   await key('h')
   await see('#pip-guide[data-kind=ask] [data-guide=diff]')
@@ -164,16 +193,23 @@ try{
   await see('#pip-guide[data-kind=place]')
   assert.match(await page.locator('#pip-guide p').innerText(),/梭蟹/)
   await shot('04-context')
+  await tabSignal('米卡工作中','#7ff6db')
   const first=live.ask(question),second=live.ask({...question,call:'q2'})
   await status('question')
   await see('#pip-guide[data-kind=ask]')
   await wait(2200)
   assert.equal(await page.locator('body').getAttribute('data-shot'),'run')
   await shot('05-no-camera-steal')
+  await tabSignal('等你答复','#ffc267')
   await guide('halo');await visit('halo');await ready()
   await key('h')
   await see('#pip-guide[data-kind=ask]')
   assert.match(await page.locator('#pip-guide p').innerText(),/不会授权写入/)
+  assert(await page.locator('#halo .top').evaluate(e=>{
+    const round=e.querySelector('.tap')
+    return e.scrollWidth<=e.clientWidth+1&&round.scrollWidth<=round.clientWidth+1&&e.clientHeight<45
+  }),'Clipped header with a pending decision and a time limit')
+  await checkCorners('halo',[[1024,576],[1152,648],[1440,900]])
   await key('Escape')
   await hit('approve')
   await see('#halo .required legend small')
@@ -308,6 +344,7 @@ try{
   assert.equal(await page.locator('#reader [data-read=halo]').count(),0)
   assert.equal(await page.locator('#reader .full-question').count(),0)
   await shot('11-timeout')
+  await tabSignal('本轮未完成','#ff8b67')
   await key('Escape');await key('1')
   await see('#pip-guide[data-kind=error]')
   assert.match(await page.locator('#pip-guide p').innerText(),/超时/)
@@ -316,6 +353,9 @@ try{
   await hit('new');await visit('halo');await hit('yes');await status('idle')
   assert.equal(latest().turn,0)
   assert.equal(turns,3)
+  await key('4');await visit('rack')
+  await key('h');await see('#pip-guide[data-kind=place]')
+  await checkCorners('rack',[[1600,660],[1024,768]])
   assert.deepEqual(errors,[])
   console.log('Room OK',history.length,'states',posts)
 }catch(e){

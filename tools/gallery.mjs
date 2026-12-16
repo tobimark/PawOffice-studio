@@ -46,8 +46,14 @@ function add(name,title,lead,shots,isLive){
   clips.push({name,title,lead,summary,film,chapters,poster:name+(isLive?'/11-edit.png':'/01-hello.png'),
     duration:Math.floor(meta.seconds),data:name+'/run.json',isLive})
 }
-add('claude-desk','桌边的第三个示例','点两次「换个示例」。米卡收到原文后按需派遣，等人答复和核准写入。',study,true)
+add('claude-tour','跟皮普做真实委托','从桌边第三个示例出发。让皮普解释范围、找伙伴、看完整问题和待批差异。',[
+  ['04-escort','飞到中央台'],['05-scope','先问清权限'],['05-before','查看初始样例'],['06-crew','米卡派遣'],
+  ['06-scout','去看伙伴'],['08-hint','请皮普解释'],['08-details','核对完整问题'],['10-wait','琥珀色眼灯'],
+  ['11-edit','待批改动'],['12-diff','看完整差异'],['14-summary','查收结果'],['15-tests','实测波形'],
+  ['16-files','核对文件'],['17-beacon','看信标']
+],true)
 add('pip','皮普的故障导览','从找伙伴和校准开始。保留手头的近景，转去看失败的试机，修好同一份信标。',tutorial,false)
+add('claude-desk','桌边的第三个示例','较早一次实测。记录了真实的长问题，之后调过选项布局与皮普眼灯。',study,true)
 add('claude-team','并行复核实测','指定两位前台子任务分别检索和复核，再追问是否修复。评审室中的实测回放来自这次会话。',study,true)
 if(!clips.length)throw Error('暂时没有实录。可先运行 npm run film:pip 录制离线演练。')
 const html=`<!doctype html>
@@ -61,6 +67,8 @@ button{color:inherit;background:transparent;font:inherit;cursor:pointer;border:n
 header,footer,.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header{margin-bottom:20px} header a{padding:9px 16px;border:1px solid #39625d;border-radius:4px;text-decoration:none}
 .tag{color:#79e3ce;font:600 14px/1.5 Consolas,monospace;letter-spacing:.14em}
+#proof{border-left:3px solid #78dfc8;background:#10292e;padding:15px 20px;margin-top:18px}
+#proof a{display:inline-block;margin-right:22px}
 h1{font-size:clamp(28px,3vw,46px);margin:4px 0 0;letter-spacing:.05em}
 h2{font-size:21px;margin:0}p{margin:.48em 0;color:#a6c5c6}
 nav{display:flex;border-bottom:1px solid #29505a;gap:clamp(14px,2.1vw,38px);overflow:auto;margin-bottom:24px}
@@ -89,6 +97,9 @@ footer{padding-top:12px;border-top:1px solid #29505a;font-size:14px}
 <video controls preload="metadata" playsinline aria-label="工作室实录"></video>
 <div class="between"><span id="meta"></span><a id="raw">打开原片 ↗</a><a id="log">查看记录 ↗</a></div>
 <p id="note"></p>
+<div id="proof" hidden><h2>实测之后，皮普多做了一次核对</h2>
+<p>录像里，米卡把第 3 行说成第 4 行，又把 tick=7 说成第 7 拍。新版用文件差异与实测波形独立计算，保留了原答复。下方是同一场任务在新版里的只读回放。</p>
+<a href="lab/audit-facts.png">原话与核对结果 ↗</a><a href="lab/audit-diff.png">行号与差异 ↗</a><a href="lab/audit-file.png">实际文件 ↗</a></div>
 </div><aside><h2 id="title"></h2><p id="lead"></p><div id="jump" aria-label="跳到片段"></div></aside></main>
 <section><h2>运行画面</h2><p>点开查看 1920 × 1080 原图。</p><div id="shots"></div></section>
 <footer><span class="tag">TIDE WORKSHOP　/　07</span><p>Chrome 现场采集 · 游戏原声 · 30 帧录像。性能另行测量。</p></footer>
@@ -104,6 +115,7 @@ function choose(c){
   q('#raw').href=c.film;q('#log').href=c.data
   q('#title').textContent=c.title+'　'+format(c.duration)
   q('#lead').textContent=c.lead;q('#meta').textContent=c.summary
+  q('#proof').hidden=c.name!=='claude-tour'||!`+['facts','diff','file'].every(k=>exists('lab/audit-'+k+'.png'))+`
   q('#note').textContent=c.isLive?'真实模型实测。浏览器测试脚本点选答复和授权，仅允许预设的一行样例改动。正式游戏要由你本人决定。':'本地脚本模拟了这次故障和复试。皮普只负责解释和带路，离开台前不会批准操作。'
   jump.replaceChildren();shots.replaceChildren()
   c.chapters.forEach(({time,image,text})=>{

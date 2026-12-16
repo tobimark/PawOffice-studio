@@ -1,13 +1,42 @@
-import {MathUtils,Vector3} from 'three'
+import {Color,MathUtils,Vector3} from 'three'
 
 const {damp,lerp,clamp,smoothstep:ease}=MathUtils
 const {sin,cos,PI}=Math
+
+// Keep the enamel and the drive nozzles untouched. The production GLB
+// shares the iris material with the nozzles, so isolate just the ring once,
+// before scene shader warm-up. No new lamp, mesh or fullscreen effect.
+function eyeSignal(pip){
+  const eye=pip.getObjectByName('PipOptics')
+  const ring=eye?.children.find(n=>n.material?.name==='Aqua')
+  if(!ring)return ()=>{}
+  const glow=eye.children.find(n=>n.isSprite)?.material.color
+  const lens=ring.material=ring.material.clone()
+  const palette=(ink,fill,light)=>[new Color(ink),new Color(fill),new Color(light)]
+  const aqua=[lens.emissive.clone(),lens.color.clone(),glow?.clone()]
+  const amber=palette(0xffaf3e,0xd58432,0xffbd66)
+  const copper=palette(0xff8728,0xbb6624,0xff9348)
+  const fault=palette(0xfa5b3b,0xbd4336,0xff744f)
+  let at=aqua,remaining=0
+  return (guide,dt)=>{
+    const wanted=guide?.fault?fault:!guide?.waiting||guide.iris==='original'?aqua:
+      guide.iris==='copper'?copper:amber
+    if(at!==wanted){remaining=.67;at=wanted}
+    if(!remaining)return
+    remaining=guide?.snap||!dt?0:Math.max(0,remaining-dt)
+    const mix=remaining?1-Math.exp(-9*dt):1
+    lens.emissive.lerp(at[0],mix)
+    lens.color.lerp(at[1],mix)
+    if(glow)glow.lerp(at[2],mix)
+  }
+}
 
 // Keep the original A1 mesh and joint animation from projection(). Only the
 // flight path changes. The invisible operator root drives all five costumes.
 export function assistant({pip},driver){
   let lead,progress,attention=0,bank=0
   const flight=escort()
+  const signal=eyeSignal(pip)
   function greet(s){
     // Let a roll finish before arming another one.
     if(s.t-s.lastSpin<1.42)return
@@ -63,6 +92,7 @@ export function assistant({pip},driver){
         pip.position.y+=.39*f;pip.rotation.z+=.38*beat
       }
     }
+    signal(s.guide,dt)
     if(s.guide)flight.tick(pip,s.guide,t,dt,spin)
   }
   return {tick,greet,get flight(){return flight}}

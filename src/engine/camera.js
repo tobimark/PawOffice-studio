@@ -26,7 +26,9 @@ const V=(...a)=>new T.Vector3(...a)
 const width=16/9
 const ln=T.MathUtils.lerp
 const angle=(normal,aspect)=>{
-  const fit=T.MathUtils.clamp(width/aspect,.87,2.81)
+  // Keep the entire right-wall monitor, including its upper lip, in a
+  // wide browser window. Regular 16:9 and taller shots retain their FOV.
+  const fit=T.MathUtils.clamp(width/aspect,.94,2.81)
   return 360*Math.atan(Math.tan(Math.PI*normal/360)*fit)/Math.PI
 }
 

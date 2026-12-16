@@ -110,7 +110,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const lab=process.argv.includes('--lab')
   const offline=lab||process.argv.includes('--rehearse')
-  const take=lab&&process.argv.includes('--recorded')?(await import('../tools/rehearsals.mjs')).harbourTake():undefined
+  const take=lab&&process.argv.includes('--recorded')?(await import('../tools/rehearsals.mjs')).recordedTakes():undefined
   const app=await listen({backend:offline?'archive':'claude',lab,take})
   console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 隔离工程')+' · '+app.origin+'   Ctrl+C 停止')
   if(process.platform==='win32'&&process.argv.includes('--open')){

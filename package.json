@@ -17,7 +17,7 @@
     "verify": "npm run build && npm test && npm run test:browser && npm run test:session && npm run test:p1 && node tools/catalog-check.mjs",
     "test:p1": "node tools/check-http.mjs && node tools/check-entry.mjs && node tools/check-room.mjs && node tools/check-lab.mjs && node tools/play.mjs && npm run test:pip",
     "test:pip": "node tools/pip-tour.mjs",
-    "test:cli": "node tools/cli-lab/probe.mjs && node tools/turn-check.mjs --resume && node tools/turn-check.mjs --write && node tools/turn-check.mjs --deny && node tools/turn-check.mjs --cancel && node tools/turn-check.mjs --expire && node tools/play.mjs --fixture",
+    "test:cli": "node tools/cli-lab/probe.mjs && node tools/turn-check.mjs --resume && node tools/turn-check.mjs --write && node tools/turn-check.mjs --deny && node tools/turn-check.mjs --cancel && node tools/turn-check.mjs --expire && node tools/play.mjs --fixture --tour",
     "test:light": "node tools/check-light.mjs",
     "measure": "node tools/measure-p1.mjs",
     "measure:soak": "node tools/measure-p1.mjs --soak",

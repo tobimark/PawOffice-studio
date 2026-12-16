@@ -78,15 +78,17 @@ export function recording(states,source){
 // Only the approved, public lighthouse example is included in the repository.
 // The fixture stores changed *display fields* to avoid repeating the files.
 // Other recordings and all original CLI transcripts stay outside the build.
-export function harbourTake(){
-  const {name,label,source,changes}=JSON.parse(readFileSync(new URL('traces/harbour.json',import.meta.url),'utf8'))
+function loadTake(path,key){
+  const {name,label,source,changes}=JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
   let state={}
   const frames=changes.map(([at,delta])=>{
     state={...state,...delta}
-    if(name!=='take'||source!=='claude'||state.id!=='replay'||state.session!=='REPLAY'||state.project?.id!=='BEACON'||
+    if(name!==key||source!=='claude'||state.id!=='replay'||state.session!=='REPLAY'||state.project?.id!=='BEACON'||
       state.config?.backend!=='archive'||state.models.length||state.defaultModel||state.observedModel||
-      state.gate&&!/^replay-\d+$/.test(state.gate.id))throw Error('Invalid offline recording')
+      state.gate&&(state.gate.expiresAt||!/^replay-\d+$/.test(state.gate.id)))throw Error('Invalid offline recording')
     return {at,state}
   })
   return {name,label,source,frames}
 }
+export const harbourTake=()=>loadTake('traces/harbour.json','take')
+export const recordedTakes=()=>[harbourTake(),loadTake('traces/audit.json','audit')]

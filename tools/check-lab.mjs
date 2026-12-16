@@ -6,11 +6,11 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {listen} from '../src/server.mjs'
 import {file} from '../src/page.mjs'
-import {harbourTake} from './rehearsals.mjs'
+import {recordedTakes} from './rehearsals.mjs'
 const all=process.argv.includes('--all')
 const dir=file('evidence/p1/lab/')
 mkdirSync(dir,{recursive:true})
-const take=harbourTake()
+const take=recordedTakes()
 const app=await listen({backend:'archive',lab:true,take})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1280,height:720}})
@@ -36,6 +36,7 @@ try{
   assert.equal(start.shot,'halo')
   assert.equal(start.paused,true)
   assert.equal(start.track,'repair')
+  assert.match(await page.title(),/^回放 · 演练/)
   const t0=start.t
   await wait(240)
   assert.equal((await read()).t,t0)
@@ -49,6 +50,18 @@ try{
     await step(2)
     assert.equal((await read()).fov.toFixed(1),fov.toFixed(1))
     await shot(name)
+    if(index===1){
+      for(const [name,color] of [['original','99fff5'],['copper','ff8728'],['amber','ffaf3e']]){
+        await page.evaluate(id=>{
+          const el=document.querySelector('#lab-iris')
+          el.value=id
+          el.dispatchEvent(new Event('change'))
+        },name)
+        await page.waitForFunction(value=>PawReview.iris===value,color,{timeout:3500})
+        await shot('eye-'+name)
+        assert.equal((await read()).t,samples['B-pair'].t)
+      }
+    }
   }
   await page.evaluate(()=>PawReview.play('question'))
   await page.evaluate(()=>PawReview.pause(false))
@@ -102,6 +115,27 @@ try{
   assert.match(await page.locator('#halo .title').innerText(),/验证通过/)
   await page.locator('#halo [data-op=results]').click()
   assert.match(await page.locator('#reader footer').innerText(),/回放 · 实测/)
+  await page.keyboard.press('Escape')
+  // The actual second recording got both a line number and the tick/beat
+  // distinction wrong in prose. Retain the answer beside the local evidence.
+  await page.evaluate(()=>PawReview.play('audit','approval',true))
+  assert(await page.locator('#halo [data-op=approve]').isDisabled())
+  await page.locator('#halo [data-op=diff]').click()
+  await page.waitForSelector('#reader .source-code')
+  await shot('audit-diff')
+  assert.match(await page.locator('#reader h2').innerText(),/只读回放/)
+  assert.doesNotMatch(await page.locator('#reader').innerText(),/待你确认|返回投影台操作|决定是否写入/)
+  assert.match(await page.locator('#reader article').innerText(),/第 3 行/)
+  await page.keyboard.press('Escape')
+  await page.evaluate(()=>PawReview.play('audit','complete',true))
+  await page.locator('#halo [data-op=results]').click()
+  await page.waitForSelector('#reader .checked')
+  assert.match(await page.locator('#reader .checked').innerText(),/第 3 行.*第 8 拍/)
+  assert.match(await page.locator('#reader .answer').innerText(),/第 4 行.*第 7 拍/)
+  await shot('audit-facts')
+  await page.locator('#reader [data-read=sample]').click()
+  await page.waitForSelector('#reader .numbered')
+  await shot('audit-file')
   await page.keyboard.press('Escape')
   await page.evaluate(()=>PawReview.fold())
   await page.locator('#lab-interact').click()

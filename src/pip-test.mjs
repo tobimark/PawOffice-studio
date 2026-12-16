@@ -40,6 +40,34 @@ async function setup(job=idle){
   return {s,pip,driver,step,greet:()=>partner.greet(s),flight:partner.flight}
 }
 
+test('眼灯在等候、故障和跟随间渐变，熄掉提醒时还原镜圈，不能改变推进器',async()=>{
+  const {s,pip,step}=await setup()
+  const iris=pip.getObjectByName('PipOptics').children.find(m=>m.material?.name==='Aqua').material
+  const motor=pip.children.find(m=>m.material?.name==='Aqua').material
+  assert.notEqual(iris,motor)
+  const initial=iris.emissive.clone()
+  assert(motor.emissive.equals(initial))
+  const amber=new Color(0xffaf3e)
+  for(const hz of [30,60,120]){
+    s.guide={target:'halo',waiting:true}
+    let red=initial.r
+    for(let i=0;i<hz;i++){
+      step(busy,1/hz)
+      assert(iris.emissive.r>=red&&iris.emissive.r<=amber.r)
+      if(i===0)assert(iris.emissive.r>red&&iris.emissive.r<amber.r)
+      red=iris.emissive.r
+    }
+    assert(iris.emissive.equals(amber))
+    s.guide={target:'run',fault:true}
+    for(let i=0;i<hz;i++)step(idle,1/hz)
+    assert.equal(iris.emissive.getHex(),0xfa5b3b)
+    s.guide={target:'home'}
+    for(let i=0;i<hz;i++)step(idle,1/hz)
+    assert(iris.emissive.equals(initial))
+    assert(motor.emissive.equals(initial))
+  }
+})
+
 test('串门间歇自发鞠躬的首帧有效，呼叫和改道后始终能看到单眼助手',()=>{
   const pip=new Group(),helper=assistant({pip},{position:{x:.963,z:10.32}})
   for(const sample of [.99,.67,.33,.13]){

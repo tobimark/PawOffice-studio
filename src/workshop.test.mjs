@@ -5,7 +5,8 @@ import {workshop} from './workshop.js'
 import {busy,needsDecision} from './roles.js'
 import {seed,fixed,testSignal,describeFile} from './beacon.js'
 import {codeDesk,codeHalo,readout} from './terminal.js'
-import {clip,titles} from '../tools/rehearsals.mjs'
+import {clip,titles,recordedTakes} from '../tools/rehearsals.mjs'
+import {checkedChange,firstEdit,guidance} from './directions.js'
 
 const terminal=new Set(['failed','complete','cancelled'])
 const sending={action:'start',brief:'检查信标'}
@@ -266,6 +267,27 @@ test('显示文本安全转义，仅读结果与失败的信标保持可区分',
   assert(!testSignal(seed).ok)
 })
 
+test('实测中的行号、tick 与第几拍不能依赖代理原话，文件和报告分别保留',()=>{
+  const [first,second]=recordedTakes()
+  for(const trace of [first,second]){
+    const gate=trace.frames.find(f=>f.state.status==='approval').state
+    const last=trace.frames.at(-1).state
+    assert.match(guidance(gate,{manual:true,place:'halo'}).text,/第 3 行/)
+    assert.equal(checkedChange(gate),'')
+    assert.equal(checkedChange(last),'对照初始样例，首处差异在第 3 行。第 8 拍（tick=7）由点亮变为熄灭。')
+    assert.match(readout(last,'diff'),/data-line=" 3    " class="minus"/)
+    assert.match(readout(last,'diff'),/data-line="     3" class="plus"/)
+    assert.match(readout(last,'sample'),/data-line="3">  return cycle/)
+  }
+  const last=structuredClone(second.frames.at(-1).state)
+  const view=readout(last,'results')
+  assert.match(view,/皮普核对.*第 3 行.*第 8 拍/)
+  assert.match(view,/第 4 行.*第 7 拍/)
+  last.project.test.hash='newer'
+  assert.equal(checkedChange(last),'')
+  assert.equal(firstEdit(describeFile('signal.js',seed,seed)),'')
+  assert.match(firstEdit(describeFile('signal.js',seed,'//change\n'+seed)),/第 1 行/)
+})
 test('种子化状态遍历在不同干预点注入过期命令、取消和重复审批',async t=>{
   let rand=71136
   const next=()=>((rand=Math.imul(rand,1664525)+1013904223>>>0)/4294967296)

@@ -17,12 +17,14 @@ import {stationFor} from '../src/roles.js'
 
 const option=k=>process.argv.includes('--'+k)
 const live=option('live'),fixture=option('fixture'),example=live&&option('example-team')
+const tour=option('tour')
+if(tour&&!example&&!fixture)throw Error('Use --tour only with --fixture or --live --example-team.')
 const consult=live&&(option('consult')||example)
 const vanilla=live&&option('default')
 if(vanilla&&consult)throw Error('Choose a single prompt.')
 if(live&&fixture)throw Error('Choose a single mode.')
 const source=live?'claude':fixture?'fixture':'rehearsal'
-const target=file('evidence/p1/'+source+(example?'-desk':consult?'-team':vanilla?'-default':'')+'/')
+const target=file('evidence/p1/'+source+(tour?'-tour':example?'-desk':consult?'-team':vanilla?'-default':'')+'/')
 mkdirSync(target,{recursive:true})
 const dest=name=>fileURLToPath(new URL(name,target))
 const model=live?localModels().defaultModel:'claude-sonnet-4-6'
@@ -100,6 +102,20 @@ try{
   await see('halo')
   await shot('05-send',890)
   assert(!states.some(s=>s.calls.length))
+  if(tour){
+    await key('h')
+    await choose('#pip-guide [data-guide="sample"]')
+    await shot('05-scope',500)
+    await linger(1600)
+    await guide('sample')
+    await choose('#reader')
+    await shot('05-before',310)
+    assert((await page.locator('#reader pre').first().textContent()).includes('tick % 7'))
+    await linger(1800)
+    await key('Escape')
+    await page.locator('#reader').waitFor({state:'hidden'})
+    assert.equal(states.at(-1).started,false)
+  }
   await linger(2070)
   await hit('approve')
   await milestone('working')
@@ -137,6 +153,20 @@ try{
     }
     assert(response>=0)
     await page.locator('#halo input[value="'+response+'"]').check()
+    if(tour){
+      await key('h')
+      await choose('#pip-guide [data-guide="question"]')
+      await shot('08-hint',380)
+      await linger(1300)
+      await guide('question')
+      await choose('#reader .full-question')
+      await shot('08-details',320)
+      assert.equal(await page.locator('#reader .full-question').textContent(),questions[0].question)
+      await linger(2370)
+      await key('Escape')
+      await page.locator('#reader').waitFor({state:'hidden'})
+      assert(await page.locator('#halo input[value="'+response+'"]').isChecked())
+    }
     await linger(1250)
     await hit('approve')
   }
@@ -154,7 +184,13 @@ try{
   await see('halo')
   await shot('11-edit',880)
   await linger(2150)
-  await hit('diff')
+  if(tour){
+    await key('h')
+    await choose('#pip-guide [data-guide="diff"]')
+    await shot('11-hint',300)
+    await linger(1800)
+    await guide('diff')
+  }else await hit('diff')
   await shot('12-diff',430)
   await linger(1800)
   await key('Escape')

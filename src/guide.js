@@ -8,7 +8,31 @@ const lenses=new Set(['record','tests','results','sample','diff','question'])
 const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite',...lenses])
 const navTarget={compose:'desk'}
 const explainOnArrival=new Set(['archive','forge','run','edit','rover','kite','screen','rack'])
+// A quiet signal for people doing other work in the browser. Update from
+// snapshots, even when a background tab is not receiving animation frames.
+// Model text, prompts, host names and paths never enter the title or icon.
+const tabLabels={permission:'等你确认发送',question:'等你答复',approval:'等你核对写入',
+  complete:'查收结果',failed:'本轮未完成',cancelled:'已停止',stopping:'正在停止'}
+function tabSignal(){
+  const icon=document.createElement('link'),title=document.title
+  icon.rel='icon'
+  icon.type='image/svg+xml'
+  let tone
+  return (job,source,lost)=>{
+    const status=job.replay?'':lost?'连接中断':tabLabels[job.status]||(active(job)?'米卡工作中':'')
+    const label=[status,source,title].filter(Boolean).join(' · ')
+    if(document.title!==label)document.title=label
+    const next=job.replay?'#aabccd':lost||job.status==='failed'?'#ff8b67':needsDecision(job)?'#ffc267':'#7ff6db'
+    if(tone===next)return
+    tone=next
+    icon.href='data:image/svg+xml,'+encodeURIComponent(logo
+      .replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
+      .replace('currentColor',tone))
+    if(!icon.isConnected)document.head.append(icon)
+  }
+}
 export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
+  const tab=tabSignal()
   const box=document.createElement('aside')
   const keys=document.createElement('nav')
   keys.id='pip-keys'
@@ -47,13 +71,14 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     if(job?.kind!=='code')return
     const next=guidance(job,{lost,manual:manual||!!arrived?.explain&&arrived.target===place,more,place,slow,mode,confirm})
     const source=job.replay?'回放 · '+job.replay:job.source==='controller'?'控制器测试':job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
+    tab(job,source,lost)
     const key=[next.kind,next.text,source,manual,more,quietMode,...next.actions.flat()].join('/')
     card=next
     if(key===last)return
     last=key
     box.dataset.kind=next.kind
     copy.textContent=next.text
-    tag.textContent=source+'　/　H'
+    tag.textContent=source
     footer.replaceChildren()
     const actions=next.kind==='help'?[...next.actions,['quiet',quietMode?'恢复常规提示':'只提醒要事']]:next.actions
     for(const [key,text] of actions){
@@ -199,7 +224,8 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     const departing=!hidden&&clock<showAt&&['failed','complete'].includes(job.status)
     const destination=lost?'home':decision?'halo':manual&&(more||place==='room')?menuTarget:route?.target||
       arrived?.target||spotlight?.target||((showing||departing||once&&!quietMode&&job.status==='idle')?card.target:'home')
-    s.guide={target:destination,waiting:decision,snap:!!approach,kind:card.kind}
+    const fault=lost||!decision&&(showing||departing)&&(card.kind==='error'||card.kind==='trouble')
+    s.guide={target:destination,waiting:decision&&!lost,fault,snap:!!approach,kind:card.kind}
     approach=false
     if(route){
       if(route.era!==era||lost)route=null

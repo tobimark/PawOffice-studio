@@ -19,6 +19,16 @@ try{
     await p.waitForFunction(label=>document.querySelector('#title').textContent.startsWith(label)&&
       document.querySelector('video').duration>0,await tab.innerText())
     const shots=p.locator('#shots img')
+    if(await p.locator('#proof').isVisible()){
+      const proof=p.locator('#proof a')
+      assert.equal(await proof.count(),3)
+      for(const link of await proof.all())assert(await link.evaluate(async link=>{
+        const image=new Image()
+        image.src=link.href
+        await image.decode()
+        return image.naturalWidth>=1280&&image.naturalHeight>=720
+      }))
+    }
     for(const image of await shots.all()){
       await image.scrollIntoViewIfNeeded()
       await image.evaluate(img=>img.decode())

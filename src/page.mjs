@@ -55,7 +55,7 @@ export async function page(local=false,{legacy=false,lab=false,take}={}){
   if(lab){
     const {rehearsals}=await import('../tools/rehearsals.mjs')
     const tracks=await rehearsals()
-    if(take)tracks.push(take)
+    if(take)tracks.push(...[take].flat())
     instrumentation='const LAB_TRACKS='+JSON.stringify(tracks).replaceAll('<','\\u003c')+';\n'+read('lab-bridge.js')
   }
   return template.replace('/*STYLE*/',()=>read('./engine/style.css')+read('panel.css')+read('terminal.css')+(lab?read('lab.css'):''))

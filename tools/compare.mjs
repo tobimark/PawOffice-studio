@@ -8,6 +8,7 @@ const views=['desk','archive','forge','edit','run','rover','kite','screen','rack
 const set=['02-guide','04-escort','06-crew','10-wait','11-edit','13-done','15-tests','17-bench','17-beacon']
 const sheets={
   angles:['A-tight','B-pair','C-wide','assigned','beacon'].map(x=>'lab/'+x),
+  iris:['eye-original','eye-amber','eye-copper'].map(x=>'lab/'+x),
   near:views.map(x=>'lab/near-'+x),
   wide:views.map(x=>'lab/wide-'+x),
   rehearsal:set.map(x=>'rehearsal/'+x),
@@ -15,6 +16,7 @@ const sheets={
   'claude-team':['02-guide','04-escort','06-crew','06-scout','07-question','08-answer','09-summon','10-wait','11-edit','12-diff','14-summary','17-beacon'].map(x=>'claude-team/'+x),
   'claude-default':set.map(x=>'claude-default/'+x),
   'claude-desk':['03-desk','05-send','06-crew','06-scout','07-question','08-answer','09-summon','10-wait','11-edit','12-diff','14-summary','15-tests','16-record','16-files','17-beacon'].map(x=>'claude-desk/'+x),
+  'claude-tour':['03-desk','04-escort','05-scope','05-before','06-crew','06-scout','07-question','08-hint','08-details','09-summon','10-wait','11-edit','11-hint','12-diff','14-summary','15-tests','16-files','17-beacon'].map(x=>'claude-tour/'+x),
   'pip':['01-hello','03-team','05-forge','08-air','09-desk','11-here','14-signal','15-choice','17-fault','18-tester','19-diagnosis','21-workers','22-second','24-result','26-screen'].map(x=>'pip/'+x),
   fixture:set.map(x=>'fixture/'+x)
 }
