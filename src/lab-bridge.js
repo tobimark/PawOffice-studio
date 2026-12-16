@@ -263,7 +263,7 @@ const REVIEW=(()=>{
     ready=true
   }
   return {connect,advance,adjust,sample,setup(o){rig=o;if(args.has('profile'))probe=costs(o)},now:()=>now,clock,
-    profile:()=>probe?.flush(),
+    profile:()=>probe?.flush(),get profileStage(){return probe?rig.stage:undefined},
     random(){rand=(Math.imul(rand,1664525)+1013904223)>>>0;return rand/4294967296},
     get ready(){return ready},get light(){return controls.light},get locked(){return lock},get seeking(){return seeking},
     get playback(){return !!track},camera,play,jump,perform,step,tune,meter,

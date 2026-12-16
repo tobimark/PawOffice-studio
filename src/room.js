@@ -1,4 +1,4 @@
-import {createStage} from './engine/studio.js'
+import {createStage,skipDarkLights} from './engine/studio.js'
 import {lights} from './engine/deck.js'
 import {makeSwell} from './engine/swell.js'
 import * as T from 'three'
@@ -324,6 +324,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   }
   await report(.57,'接通工作台')
   simulate(0)
+  skipDarkLights(scene)
   renderer.setRenderTarget(stage.rt)
   const compiled=renderer.compileAsync(scene,camera)
   sound.prepare()

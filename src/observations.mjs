@@ -3,7 +3,7 @@ import {seats} from './roles.js'
 import {basename} from 'node:path'
 
 export const testTool='mcp__harbor__test_signal'
-export function fail(message){return Object.assign(new Error(message),{safeMessage:message})}
+export function fail(message,issue='runtime'){return Object.assign(new Error(message),{safeMessage:message,issue})}
 const isId=x=>typeof x==='string'&&x.length>0&&x.length<=512&&!/[\p{C}\s]/u.test(x)
 export function visible(value,limit=220){
   if(typeof value!=='string')return ''
@@ -209,10 +209,11 @@ export function observations({report,bench,now=Date.now}){
     }
     if(e.type==='result'&&e.parent_tool_use_id==null){
       if(e.is_error!==false||e.subtype!=='success'){
-        const hint=/budget/i.test(e.subtype)?'本轮达到 CLI 费用上限。':
-          /401|403|unauthorized|authentication|authentication_failed|login/i.test(String(e.result))?'模型连接未获授权。请检查 Claude Code 登录或默认线路。':
-          /429|rate_limit|quota|余额|额度/i.test(String(e.result))?'模型当前限流或额度不足。':'Claude Code 本轮中断，请检查模型和本机连接。'
-        throw fail(hint)
+        const detail=String(e.result)
+        if(/budget/i.test(e.subtype))throw fail('本轮达到 CLI 费用上限。','budget')
+        if(/401|403|unauthorized|authentication|login/i.test(detail))throw fail('模型连接未获授权。请检查 Claude Code 登录或默认线路。','login')
+        if(/429|rate_limit|quota|余额|额度/i.test(detail))throw fail('模型当前限流或额度不足。','quota')
+        throw fail('Claude Code 本轮中断，请检查模型和本机连接。')
       }
       if(!initialized||children.some(live)||calls.some(live)||!visible(e.result))return
       const t=verify()

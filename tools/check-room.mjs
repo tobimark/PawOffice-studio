@@ -15,13 +15,20 @@ const dest=name=>fileURLToPath(new URL(name,dir))
 const history=[],answers=[],posts=[],errors=[]
 let live,turns=0
 const initial={id:'fixture',files:[describeFile('signal.js',seed,seed)],test:null,error:''}
-const edit={kind:'Edit',call:'e',actor:'Mica',file:'signal.js',preview:describeFile('signal.js',seed,fixed)}
+const expiresAt=new Date(2026,11,17,14,2,7).getTime()
+const edit={kind:'Edit',call:'e',actor:'Mica',file:'signal.js',preview:describeFile('signal.js',seed,fixed),expiresAt}
 const question={kind:'AskUserQuestion',call:'q',actor:'Mica',questions:[
   {question:'需要调整信标吗？',multiSelect:false,options:[{label:'修复',description:'稍后核准'},{label:'不改'}]}
-]}
+],expiresAt}
+// Actual question returned to the third desktop example. Its first option
+// originally pushed the read-only alternative below the fold at 1080p.
+const modelQuestion={...question,questions:[{multiSelect:false,
+  question:'两位只读子代理已完成检查：规则与实现仅有一处不符——signal.js 第 3 行使用 tick % 7，而 README 要求 8 拍循环（应为 tick % 8 或 tick % cycle.length），其余结构与亮度表均符合。接下来你需要我只出报告，还是直接修复并运行测试验证？',
+  options:[{label:'修复并验证（推荐）',description:'将 signal.js 第 3 行改为 tick % 8（或 cycle.length），随后运行 mcp__harbor__test_signal 验证并汇报实际结果。'},
+    {label:'只要报告',description:'不改动任何文件，仅保留以上检查结论。'}]}]}
 const app=await listen({models:{models:['local/base','local/second'],defaultModel:'local/base'},
   observe:s=>history.push(s),fixture:()=>({
-    session:'BROWSER',get resumable(){return turns>0},inspect(){return structuredClone(initial)},close(){},
+    session:'BROWSER',limits:{timeoutMs:360000,budget:'0.60'},get resumable(){return turns>0},inspect(){return structuredClone(initial)},close(){},
     async turn(ctx){
       turns++
       const plan=Promise.withResolvers()
@@ -34,6 +41,13 @@ const app=await listen({models:{models:['local/base','local/second'],defaultMode
   })})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1280,height:720}})
+// Don't overwrite the machine's clipboard while exercising pasteable code.
+await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
+    if(window.noCopy)throw Error('disabled')
+    window.copied=text
+  }}})
+})
 const wait=ms=>page.waitForTimeout(ms)
 const key=k=>page.keyboard.press(k)
 const hit=async action=>page.locator('.near [data-op="'+action+'"]').first().click()
@@ -76,7 +90,8 @@ try{
   await see('#pip-guide')
   await guide('desk')
   await visit('desk')
-  await page.locator('#brief').fill('browser test')
+  const prompt='请查阅信标\n  第 8 拍\n\t不自动修复'
+  await page.locator('#brief').fill(prompt)
   await hit('start')
   await status('permission')
   assert.equal(turns,0)
@@ -85,6 +100,9 @@ try{
   // reconnect there must be exactly one start and the gate must be usable.
   await reconnect()
   await ready()
+  assert.equal(latest().brief,prompt)
+  assert.equal(await page.locator('#halo .brief').textContent(),prompt)
+  assert.match(await page.locator('#halo .content').innerText(),/6 分钟含等候/)
   await shot('02-restore')
   await key('h')
   await see('#pip-guide [data-guide=sample]')
@@ -95,6 +113,7 @@ try{
   await key('Escape')
   await hit('approve')
   await status('working')
+  assert.equal(live.brief,prompt)
   delay.resolve()
   assert.equal(turns,1)
   assert.deepEqual(posts,['start','approve'])
@@ -115,12 +134,25 @@ try{
     assert(b.x+b.width<primary.x)
   }
   await shot('03-safe-target')
+  assert.match(await page.locator('#halo .top').innerText(),/14:02:07/)
   await key('h')
   await see('#pip-guide[data-kind=ask] [data-guide=diff]')
+  assert.match(await page.locator('#pip-guide p').innerText(),/14:02:07/)
   await shot('03-here')
   await guide('diff')
   await see('#reader')
   assert.equal(await page.locator('#reader [data-op=approve]').count(),0)
+  assert.match(await page.locator('#reader header small').innerText(),/14:02:07/)
+  await page.locator('#reader [data-read=sample]').click()
+  await page.locator('#reader [data-read=copy]').click()
+  await see('#reader button:text("已复制")')
+  assert.equal(await page.evaluate(()=>window.copied),seed)
+  assert.match(await page.locator('#reader article').innerText(),/尚未批准/)
+  await page.evaluate(()=>{window.noCopy=true})
+  await page.locator('#reader [data-read=copy]').click()
+  await see('#reader button:text("已选中")')
+  assert.equal((await page.evaluate(()=>getSelection().toString())).trim(),seed.trim())
+  assert.equal(latest().status,'approval')
   await key('Escape')
   await hit('discard')
   answers.push(await firstWrite)
@@ -147,6 +179,10 @@ try{
   await see('#halo .required legend small')
   assert.equal(latest().queued,2)
   await page.locator('#halo .other').fill('仅核对节拍')
+  await key('h')
+  assert.equal(await page.locator('#halo .other').inputValue(),'仅核对节拍h')
+  assert(await page.locator('#pip-guide').isHidden())
+  await key('Backspace')
   await hit('back')
   await wait(1450)
   await key('3');await visit('halo');await ready()
@@ -189,16 +225,62 @@ try{
   await ready()
   await hit('discard')
   assert.equal((await final).allow,false)
+  await status('working')
+  const long=live.ask(modelQuestion)
+  await status('question');await key('3');await visit('halo');await ready()
+  await shot('08-long')
+  assert(await page.locator('#halo .questions').evaluate(e=>e.scrollHeight<=e.clientHeight+1))
+  assert(await page.locator('#halo [data-op=pageQ]').isHidden())
+  await page.locator('#halo input[value="1"]').check()
+  await key('h')
+  await guide('question')
+  await see('#reader .full-question')
+  assert.match(await page.locator('#reader article').innerText(),/不改动任何文件/)
+  assert.match(await page.locator('#reader article').innerText(),/mcp__harbor__test_signal/)
+  await shot('08-full')
+  await key('Escape')
+  assert(await page.locator('#halo input[value="1"]').isChecked())
+  await hit('approve')
+  assert.deepEqual((await long).answers,[['只要报告']])
+  await status('working')
+  const many=live.ask({...question,questions:Array.from({length:4},(_,i)=>({
+    question:'请选出第 '+(i+1)+' 组需要核对的节拍。',multiSelect:true,
+    options:Array.from({length:8},(_,j)=>({label:'第 '+(j+1)+' 拍'}))
+  }))})
+  await status('question');await key('3');await visit('halo');await ready()
+  await see('#halo [data-op=pageQ]')
+  await hit('pageQ')
+  await page.waitForFunction(()=>document.querySelector('#halo .questions').scrollTop>0)
+  await shot('08-multi')
+  await hit('question')
+  await see('#reader .full-question')
+  assert.equal(await page.locator('#reader .report').count(),32)
+  await key('Escape')
+  for(let i=0;i<4;i++){
+    await page.locator('#halo input[name=q'+i+'][value="0"]').check()
+    await page.locator('#halo input[name=other'+i+']').fill('备注'+i)
+  }
+  await hit('approve')
+  assert.deepEqual((await many).answers,Array.from({length:4},(_,i)=>['第 1 拍','备注'+i]))
+  await status('working')
   const last=latest()
   live.report({status:'merging',children:last.children.map(c=>({...c,status:'done',note:'已回报'})),
     calls:last.calls.map(c=>({...c,status:'done'}))})
   initial.test=testSignal(seed)
-  live.resolve({summary:'没有修改。'})
+  live.resolve({summary:'没有修改。\n\n- **规则**　`cycle[tick % 7]`\n- **原样显示**　`<img src=x>` <button data-read="halo">文字</button>\n```js\n**保留标记**\n```'})
   await status('complete')
   await wait(1400)
   await key('2');await visit('desk')
   assert.match(await page.locator('#desk .title').innerText(),/未通过/)
   await shot('09-delivery')
+  await hit('results')
+  await see('#reader .answer')
+  assert.equal(await page.locator('#reader .answer img,#reader .answer button').count(),0)
+  assert.equal(await page.locator('#reader .answer strong').count(),2)
+  assert.equal(await page.locator('#reader .answer code').last().innerText(),'<img src=x>')
+  assert.match(await page.locator('#reader .answer').innerText(),/\*\*保留标记\*\*/)
+  await shot('09-text')
+  await key('Escape')
   await hit('compose')
   await page.locator('#brief').fill('接着聊')
   await hit('start');await visit('halo');await ready()
@@ -215,9 +297,25 @@ try{
   await reconnect()
   assert.equal(await page.locator('#brief').inputValue(),'重新连接后保留的草稿')
   await shot('10-draft')
+  await hit('start');await visit('halo');await ready();await hit('approve');await status('working')
+  const expired=live.ask(modelQuestion)
+  await key('3');await visit('halo');await ready()
+  await hit('question');await see('#reader .full-question')
+  live.reject(Object.assign(new Error('internal'),{issue:'timeout',safeMessage:'超过等待时限，待办已撤销。'}))
+  await status('failed')
+  assert(!(await expired).allow)
+  assert.match(await page.locator('#reader header small').innerText(),/已超时/)
+  assert.equal(await page.locator('#reader [data-read=halo]').count(),0)
+  assert.equal(await page.locator('#reader .full-question').count(),0)
+  await shot('11-timeout')
+  await key('Escape');await key('1')
+  await see('#pip-guide[data-kind=error]')
+  assert.match(await page.locator('#pip-guide p').innerText(),/超时/)
+  await shot('12-timeout')
+  await key('2');await visit('desk')
   await hit('new');await visit('halo');await hit('yes');await status('idle')
   assert.equal(latest().turn,0)
-  assert.equal(turns,2)
+  assert.equal(turns,3)
   assert.deepEqual(errors,[])
   console.log('Room OK',history.length,'states',posts)
 }catch(e){

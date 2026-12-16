@@ -2,7 +2,7 @@ import {clean,gap,b,btn,section,paw,title,hint,back} from './displays.js'
 import {active,busy,names,seats,steps,needsDecision,stationFor} from './roles.js'
 import {exercises} from './practice.js'
 import {currentChild,seatState} from './signals.js'
-import {firstMiss} from './directions.js'
+import {firstMiss,timeLimit} from './directions.js'
 import {seed,readme,testSignal} from './beacon.js'
 
 export const requests=[
@@ -10,16 +10,30 @@ export const requests=[
   '先别改文件。请检查 README.md 和 signal.js，告诉我从哪一拍开始出错。',
   '请让两位只读子代理并行检查信标规则和实现。向我提问，确认只要报告还是也要修复，再按答复执行并验证。'
 ]
-const source=s=>s.replay?'回放 · '+s.replay:({claude:'Claude Code',rehearsal:'本地演练',fixture:'模拟模型 · 真 CLI'})[s.source]||'未连接'
+const source=s=>s.replay?'回放 · '+s.replay:({claude:'Claude Code',rehearsal:'本地演练',controller:'控制器测试',fixture:'模拟模型 · 真 CLI'})[s.source]||'未连接'
 const stage={...steps,requested:'已请求',pending:'待核准',waiting:'等答复',denied:'已拒绝',stopping:'停止中'}
 const stateText=s=>s.status==='stopping'?'正在停止':s.status==='merging'?'等待下一条回报':names[s.status]
 const roundLabel=s=>s.status==='permission'?'待发第 '+(s.turn+1)+' 轮':s.turn&&s.started?'第 '+s.turn+' 轮':'未发送'
 const previous=s=>s.history.filter(h=>!s.started||h.turn<s.turn)
 const person=id=>id==='Mica'?'米卡':stationFor(id)?.label||'远端子任务'
-const scope=s=>s.replay?source(s)+' · 只读':s.source==='rehearsal'?'无模型 · 仅在内存演练':s.source==='fixture'?'模型桩 · 隔离文件实测':'隔离样例 · 雾港信标'
+const scope=s=>s.replay?source(s)+' · 只读':s.source==='controller'?'内存测试 · 无 CLI':s.source==='rehearsal'?'无模型 · 仅在内存演练':s.source==='fixture'?'模型桩 · 隔离文件实测':'隔离样例 · 雾港信标'
 const reply=s=>s.project?.test
 const current=s=>s.calls.findLast(c=>c.status==='running'&&c.kind!=='Agent')||s.calls.at(-1)
 const changed=s=>s.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done')
+// Untrusted prose. Escape first and only add these locally chosen tags.
+// Never turn a model's links, HTML, paths or instructions into active controls.
+function prose(text){
+  let fenced=false
+  const inline=s=>s.replace(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g,(_,code,bold)=>
+    code!=null?'<code>'+code+'</code>':'<strong>'+bold+'</strong>')
+  return clean(text).split(/\r?\n/).map(line=>{
+    if(/^\s*```/.test(line)){fenced=!fenced;return line}
+    if(fenced)return line
+    const item=/^(\s*)[-*] +(.+)$/.exec(line)
+    if(item)return item[1]+'•　'+inline(item[2])
+    return inline(line)
+  }).join('\n')
+}
 export function outcome(s){
   if(s.status==='failed')return '本轮未完成'
   if(s.status==='cancelled')return s.started?'已停止':'本轮未发送'
@@ -41,13 +55,13 @@ export function codeDesk(s,ui,close){
     const text=busy(s)?stateText(s):s.status==='complete'?'查收结果':s.status==='failed'?'调整委托':'写委托　↵'
     return '<div class="dark terminal">'+paw+'<b>'+text+'</b><small>'+source(s)+'</small></div>'
   }
-  const header='<strong>07</strong>　米卡 · '+source(s)+gap+b('pip','皮普 H')+b('halo','投影 ↗')+b('rack','线路 ↗')
+  const header='<strong>07</strong><span class="byline">米卡 · '+source(s)+'</span>'+gap+b('pip','皮普 H')+b('halo','投影 ↗')+b('rack','线路 ↗')
   if(busy(s))return section(header,title(stateText(s))+'<div class="brief">'+clean(s.brief)+'</div>'+
     hint(needsDecision(s)?'请到中央台查看。离开和等待都不会自动同意。':'分工与回报在中央台，按 H 请皮普带路。'),
     back+gap+b('record','记录')+btn('halo','去投影台'))
   if(s.status==='complete'&&ui.mode!=='compose'){
     const t=reply(s)
-    return section(header,title(outcome(s))+'<div class="copy">'+clean(s.summary)+'</div>'+
+    return section(header,title(outcome(s))+'<div class="copy">'+prose(s.summary)+'</div>'+
       hint('第 '+s.turn+' 轮　·　'+testSummary(t)+'　·　'+(offline?'演练副本':'隔离副本')),
       back+b('new','新会话')+(t?.actual?.length?b('screen','看信标'):'')+gap+b('compose','继续委托')+btn('results','查看成果'))
   }
@@ -72,11 +86,14 @@ function roster(s){
 }
 
 export function questionFields(gate){
-  return '<div class="questions">'+gate.questions.map((q,i)=>
-    '<fieldset><legend>'+clean(q.question)+(q.multiSelect?'　· 可多选':'')+
+  const many=gate.questions.length>1
+  const compact=many||gate.questions.some(q=>q.options.length>2||q.question.length>48||
+    q.options.some(o=>o.label.length+(o.description?.length??0)>32))
+  return '<div class="questions'+(compact?' compact':'')+'" tabindex="0" aria-label="米卡的提问">'+gate.questions.map((q,i)=>
+    '<fieldset><legend>'+(many?'<i>'+(i+1)+' / '+gate.questions.length+'</i>　':'')+clean(q.question)+(q.multiSelect?'　· 可多选':'')+
     '<small role="alert">　请选择一项或填写回答。</small></legend>'+
     q.options.map((o,j)=>'<label><input type="'+(q.multiSelect?'checkbox':'radio')+'" name="q'+i+'" value="'+j+'"><span>'+clean(o.label)+
-      (o.description?'<small>'+clean(o.description)+'</small>':'')+'</span></label>').join('')+
+      (!compact&&o.description?'<small>'+clean(o.description)+'</small>':'')+'</span></label>').join('')+
     '<input class="other" name="other'+i+'" maxlength="400" aria-label="第'+(i+1)+'题自填回答" placeholder="或自己填写答案"></fieldset>').join('')+'</div>'
 }
 export function readAnswers(node,gate){
@@ -90,7 +107,9 @@ export function readAnswers(node,gate){
 export function codeHalo(s,ui,close){
   if(!close)return ''
   const offline=s.source==='rehearsal'
-  const head='<strong>◈　07</strong>　'+source(s)+gap+(s.queued>1?'<small class="warn">'+s.queued+' 项待答复</small>':'')+'<span class="tap">'+(s.id?'米卡　/　'+roundLabel(s):'中央投影台')+'</span>'
+  const until=timeLimit(s)
+  const head='<strong>◈　07</strong>　'+source(s)+gap+(s.queued>1?'<small class="warn">'+s.queued+' 项待答复</small>':'')+
+    (until?'<small class="warn">时限 '+until+'</small>':'')+'<span class="tap">'+(s.id?'米卡　/　'+roundLabel(s):'中央投影台')+'</span>'
   const pane=(body,ops)=>section(head,body,back+gap+ops)
   // Keep the decision pair in its own part of the glass, away from
   // progress/navigation controls that can disappear during a click.
@@ -120,27 +139,30 @@ export function codeHalo(s,ui,close){
   }
   if(s.status==='permission'){
     const model=s.config.model||s.defaultModel||'本机默认'
+    const ms=s.gate.timeoutMs
+    const limits=ms?(ms%60000===0?ms/60000+' 分钟':Math.ceil(ms/1000)+' 秒')+'含等候，CLI 预算 $'+clean(s.gate.budget)+'。':''
     const copy=s.replay?'回放不发送请求或写文件。拖动评审时间轴可以定位后续操作。':offline?'使用脚本模拟工具和子任务。无模型调用，不写文件。':
-      (s.source==='fixture'?'本机桩模拟模型，CLI 只访问隔离样例。':'发送给 '+clean(model)+'，可能计费。')+
+      (s.source==='controller'?'控制器回归，模拟本机会话。':s.source==='fixture'?'本机桩模拟模型，CLI 只访问隔离样例。':'发送给 '+clean(model)+'，可能计费。')+
       ' 允许查阅两份样例文件、只读子任务和固定测试。'
     return decision(title(s.replay?'回放 · 发送前确认':offline?'开始本地演练？':s.open?'继续上次会话？':'发送这份委托？')+
       '<div class="brief">'+clean(s.brief)+'</div>'+hint(copy)+
-      (s.replay?'':hint(offline?s.project?.test?.ok&&s.scenario!=='fault'?'已修复。本轮只复测，点「新会话」可重新体验修复。':'如有模拟改动，会在写入前暂停。':'仅 signal.js 可修改，每次另行确认。未开放终端。')),
+      (s.replay?'':hint(offline?s.project?.test?.ok&&s.scenario!=='fault'?'已修复。本轮只复测，点「新会话」可重新体验修复。':'如有模拟改动，会在写入前暂停。':limits+'仅 signal.js 可改，逐次确认。未开放终端。')),
       '取消',offline&&!s.replay?'开始演练':'允许本轮',b('sample','看样例'))
   }
   if(s.status==='approval'){
     const gate=s.gate
     return decision(title((offline&&!s.replay?'模拟':'')+(gate.kind==='Write'?'写入':'修改')+'　'+clean(gate.file))+
-      hint('米卡　/　'+gate.kind+'　·　'+(s.replay?'只读回放':offline?'仅改内存预览':'仅此隔离副本　#'+clean(gate.hash?.slice(0,8))))+
-      preview(gate.preview.lines)+hint(s.replay?'仅重现当时的提议，可查看完整差异。':offline?'演练不会写入磁盘。':'同意后由 Claude Code 写入。拒绝后可继续收到答复。'),
+      hint('米卡　/　'+gate.kind+'　·　'+(s.replay?'只读回放':offline||s.source==='controller'?'仅改内存预览':'仅此隔离副本　#'+clean(gate.hash?.slice(0,8))))+
+      preview(gate.preview.lines)+hint(s.replay?'仅重现当时的提议，可查看完整差异。':offline||s.source==='controller'?'演练不会写入磁盘。':'同意后由 Claude Code 写入。拒绝后可继续收到答复。'),
       '拒绝',offline&&!s.replay?'模拟同意':'允许一次',b('cancel','停止')+b('diff','完整差异'))
   }
   if(s.status==='question'){
-    return decision(questionFields(s.gate),'跳过','发回答复',b('cancel','停止'))
+    return decision(questionFields(s.gate),'跳过','发回答复',
+      '<button data-op="pageQ" hidden>下翻 ↓</button>'+b('cancel','停止')+b('question','完整问题','primary'))
   }
   const t=reply(s)
   const summary=s.reason||s.summary||''
-  const row=title(outcome(s))+'<div class="copy">'+clean(summary)+'</div>'+
+  const row=title(outcome(s))+'<div class="copy">'+prose(summary)+'</div>'+
     hint((t?'试机　'+t.passed+' / '+t.total+'　·　':'')+scope(s))
   return pane(row,b('record','记录')+(t?.actual?.length?b('screen','看信标'):'')+(s.status==='complete'?b('compose','继续委托'):b('desk','调整委托'))+(s.project?btn('results','查看成果'):''))
 }
@@ -148,14 +170,26 @@ export function codeHalo(s,ui,close){
 const beats=(test,expected)=>'<div class="pulses">'+test.map((v,i)=>'<i title="第 '+(i+1)+' 拍" class="'+(expected&&v!==expected[i]?'miss ': '')+(v===2?'bright':v===1?'dim':v<0?'off':'')+'">'+(v<0?'×':v)+'</i>').join('')+'</div>'
 const testSummary=t=>t?t.passed+' / '+t.total+' 项通过':'尚未测试'
 const safeCode=text=>'<pre>'+clean(text)+'</pre>'
-const tabs={results:'本轮答复',diff:'文件差异',tests:'试机',record:'协作记录',sample:'项目文件'}
+const response=text=>'<div class="answer">'+prose(text)+'</div>'
+const sourceFile=s=>s.project?.files.find(file=>file.name==='signal.js')
+const tabs={question:'完整问题',results:'本轮答复',diff:'文件差异',tests:'试机',record:'协作记录',sample:'项目文件'}
 export function readout(s,tab){
-  const f=s.project?.files.find(file=>file.name==='signal.js')
+  const f=sourceFile(s)
   const gate=s.status==='approval'?s.gate:null
   const t=reply(s)
+  if(tab==='question'){
+    if(s.status!=='question')return '<h2>这次提问已结束</h2><p>可以查看本轮答复或协作记录。</p>'
+    return '<h2>米卡的提问　/　共 '+s.gate.questions.length+' 题</h2>'+
+      '<p>阅读选项说明后，回投影台选择或自填。答复不会批准写入。</p>'+
+      s.gate.questions.map((q,i)=>'<h3>第 '+(i+1)+' 题　·　'+(q.multiSelect?'多选':'单选')+'</h3>'+
+        '<p class="full-question">'+clean(q.question)+'</p>'+
+        q.options.map((o,j)=>'<div class="report"><b>'+(j+1)+'　'+clean(o.label)+'</b>'+
+          (o.description?'<p>'+clean(o.description)+'</p>':'')+'</div>').join('')).join('')
+  }
   if(tab==='sample'){
     if(s.project?.error)return '<h2>无法检查隔离副本</h2>'+safeCode(s.project.error)+'<p>请回米卡桌边新建会话。</p>'
-    return '<h2>雾港信标　/　signal.js</h2>'+safeCode(f?.after??seed)+
+    return '<div class="sample-head"><h2>雾港信标　/　signal.js</h2><button data-read="copy" aria-live="polite">复制源码</button></div>'+
+      (gate?'<p>显示当前文件。尚未批准的改动可在「文件差异」中查看。</p>':'')+safeCode(f?.after??seed)+
       '<h3>README.md　·　只读</h3>'+safeCode(readme)+
       '<p>每轮只在独立样例中工作。试机台解释受限语法，逐拍核验结果。主会话可派遣只读子任务，无法执行任意命令。</p>'
   }
@@ -182,12 +216,12 @@ export function readout(s,tab){
       '<h3>本轮操作　/　按请求顺序</h3>'+
       '<ol>'+s.calls.map(c=>'<li><span>'+clean(person(c.actor))+'</span><b>'+clean(c.kind)+'</b><span>'+clean(c.label)+'</span><strong class="'+(c.status==='failed'||c.status==='denied'?'minus':'')+'">'+clean(stage[c.status])+'</strong><small>'+
         clean(c.origin==='host'?'工坊复验':c.origin==='demo'?'本地演练':'CLI')+'　#'+clean(c.id)+(c.note?'　'+clean(c.note):'')+'</small></li>').join('')+'</ol>'+
-      (previous(s).length?'<h3>此前轮次</h3>'+previous(s).map(h=>'<details><summary>第 '+h.turn+' 轮　'+clean(h.brief)+'</summary>'+safeCode(h.summary)+'</details>').join(''):'')
+      (previous(s).length?'<h3>此前轮次</h3>'+previous(s).map(h=>'<details><summary>第 '+h.turn+' 轮　'+clean(h.brief)+'</summary>'+response(h.summary)+'</details>').join(''):'')
   }
   const cost=s.source==='claude'&&s.usage?.usd!=null?'　·　CLI 会话估算 $'+s.usage.usd.toFixed(4):''
   return '<h2>'+clean(outcome(s))+'</h2><p>'+clean(scope(s))+'　·　'+testSummary(t)+cost+'</p>'+
     (s.reason?'<p class="minus">'+clean(s.reason)+'</p>':'')+'<h3>委托</h3>'+safeCode(s.brief)+
-    '<h3>米卡的答复　·　'+source(s)+'</h3>'+safeCode(s.summary||'还没有收到最终答复。')+
+    '<h3>米卡的答复　·　'+source(s)+'</h3>'+response(s.summary||'还没有收到最终答复。')+
     '<p>文件与测试以实际核对的版本为准。'+(s.source==='rehearsal'?'演练内容只保存在内存中。':'')+'</p>'
 }
 
@@ -202,14 +236,17 @@ export function reader(onClose,navigate){
     '</nav><article tabindex="0"></article><footer></footer>'
   document.body.append(el)
   const main=el.querySelector('article')
-  let tab,job,disconnected=false
+  let tab,job,rendered,disconnected=false
   function render(reset){
     el.querySelector('header b').textContent=source(job)+'　/　雾港信标'
-    el.querySelector('header small').textContent=disconnected?'连接断开 · 正在重连，显示上次记录':needsDecision(job)?stateText(job)+' · 返回投影台操作':job.status==='idle'?'项目预览':roundLabel(job)
+    const until=timeLimit(job)
+    el.querySelector('header small').textContent=disconnected?'连接断开 · 正在重连，显示上次记录':needsDecision(job)?stateText(job)+(until?' · 时限 '+until:'')+' · 返回投影台操作':
+      job.status==='failed'?job.issue==='timeout'?'已超时 · 待办已撤销':'本轮未完成 · 查看本轮答复':job.status==='idle'?'项目预览':roundLabel(job)
     const previous=main.scrollTop
+    el.querySelector('nav [data-read=question]').hidden=job.status!=='question'&&tab!=='question'
     for(const node of el.querySelectorAll('nav button'))node.setAttribute('aria-pressed',String(node.dataset.read===tab))
     const text=readout(job,tab)
-    if(main.innerHTML!==text)main.innerHTML=text
+    if(reset||rendered!==text){main.innerHTML=text;rendered=text}
     main.scrollTop=reset?0:previous
     const footer=el.querySelector('footer')
     footer.textContent=job.replay?source(job)+' · 仅重放历史显示，不连接模型或写入磁盘':job.source==='rehearsal'?'演练　/　没有真实模型调用或文件写入':
@@ -222,9 +259,25 @@ export function reader(onClose,navigate){
       footer.append(link)
     }
   }
+  async function copyFile(button){
+    if(tab!=='sample'||job.project?.error||!button.isConnected)return
+    const content=sourceFile(job)?.after??seed
+    try{
+      await navigator.clipboard.writeText(content)
+      button.textContent='已复制'
+    }catch{
+      if(!el.open||!button.isConnected)return
+      const range=document.createRange(),selection=getSelection()
+      range.selectNodeContents(main.querySelector('pre'))
+      selection.removeAllRanges()
+      selection.addRange(range)
+      button.textContent='已选中，请手动复制'
+    }
+  }
   el.addEventListener('click',e=>{
     const action=e.target.closest('button')?.dataset.read
     if(action==='close')el.close()
+    else if(action==='copy')void copyFile(e.target.closest('button'))
     else if(action==='desk'||action==='halo'){el.close();navigate(action)}
     else if(action&&Object.hasOwn(tabs,action)){tab=action;render(true)}
   })

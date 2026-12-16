@@ -27,6 +27,7 @@ const instructions=[
   '禁止访问上述目录外的内容和外部资源。用户请求超出样例时说明范围。'
 ].join('\n')
 const testPort=fileURLToPath(new URL('./test-port.mjs',import.meta.url))
+const budget='0.60'
 const cleanName=z.string().trim().min(1).max(400).regex(/^[^\p{C}]+$/u)
 const questions=z.array(z.object({question:cleanName,multiSelect:z.boolean().default(false),
   options:z.array(z.object({label:cleanName,description:z.string().max(800).optional()})).min(2).max(8)})).min(1).max(4)
@@ -40,7 +41,7 @@ export function nativeArgs({session,model,resume=false}){
     '--settings',JSON.stringify({disableAllHooks:true,permissions:{ask:[...tools,'Task',testTool]}}),
     '--mcp-config',JSON.stringify({mcpServers:{harbor:{command:process.execPath,args:[testPort]}}}),
     '--tools',tools.join(','),'--agents',JSON.stringify(workers),'--system-prompt',instructions,
-    '--prompt-suggestions','false','--effort','low','--max-budget-usd','0.60',
+    '--prompt-suggestions','false','--effort','low','--max-budget-usd',budget,
     '--input-format','stream-json','--output-format','stream-json','--verbose',
     ...(model?['--model',model]:[]),resume?'--resume':'--session-id',session]
 }
@@ -136,7 +137,9 @@ function launch({session,model,resume,bench,bin,env,deadline},{brief,signal,ask,
     shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']})
   return new Promise((resolve,rejectTurn)=>{
     let stopped=false,buffer='',result,error,killTimer
-    const timer=setTimeout(()=>halt(fail('本轮超过等待时限，已中断，未处理的授权已撤销。')),deadline)
+    const expiresAt=Date.now()+deadline
+    const expire=()=>halt(fail('本轮超过等待时限，已中断，未处理的授权已撤销。','timeout'))
+    const timer=setTimeout(expire,deadline)
     const send=data=>{if(child.stdin.writable)child.stdin.write(JSON.stringify(data)+'\n')}
     function halt(err){
       if(stopped)return
@@ -165,8 +168,9 @@ function launch({session,model,resume,bench,bin,env,deadline},{brief,signal,ask,
       if(raw?.subtype!=='can_use_tool')throw fail('收到不支持的控制请求。')
       requests.add(id);pending.add(id)
       const item=trace.request(raw)
-      const {proof,...answer}=await permission({raw,item,ask,bench,signal,writes,denied})
+      const {proof,...answer}=await permission({raw,item,ask:gate=>ask({...gate,expiresAt}),bench,signal,writes,denied})
       if(stopped||signal.aborted||!pending.delete(id))return
+      if(Date.now()>=expiresAt)return expire()
       if(!trace.decide(item,answer.behavior==='allow',answer.message,proof)&&answer.behavior==='allow')throw fail('请求已经失效，未发送授权。')
       send({type:'control_response',response:{subtype:'success',request_id:id,response:answer}})
     }
@@ -209,6 +213,7 @@ export function codeProject({root,model,bin,env,deadline=360000}){
   const bench=createBench(root)
   let session=randomUUID(),resume=false,closed=false
   return {get session(){return short(session)},get resumable(){return resume},inspect:bench.inspect,
+    limits:{timeoutMs:deadline,budget},
     close(){closed=true},
     async turn(options){
       if(closed)throw fail('当前会话已经关闭。')

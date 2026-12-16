@@ -7,17 +7,20 @@ import {practice} from './practice.js'
 const seq=z.int().nonnegative()
 const id=z.uuid()
 const clean=z.string().trim().min(1).max(2000).regex(/^[^\p{Cc}\p{Cf}]*$/u)
+// A multi-line brief may contain code. Keep tabs, newlines and indentation.
+const brief=z.string().trim().min(1).max(2000).regex(/^(?:[^\p{Cc}\p{Cf}\p{Cs}]|[\n\r\t])+$/u)
 const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('configure'),backend:z.enum(['archive','claude']),model:z.string().max(144),seq}).strict(),
   z.object({action:z.literal('new'),seq}).strict(),
-  z.object({action:z.literal('start'),seq,brief:clean,scenario:z.enum(['repair','question','fault','burst']).optional()}).strict(),
+  z.object({action:z.literal('start'),seq,brief,scenario:z.enum(['repair','question','fault','burst']).optional()}).strict(),
   z.object({action:z.literal('cancel'),id,seq}).strict(),
   z.object({action:z.literal('discard'),id,seq,request:id}).strict(),
-  z.object({action:z.literal('approve'),id,seq,request:id,answers:z.array(z.array(clean.max(400)).min(1).max(8)).min(1).max(4).optional()}).strict()
+  // Up to eight choices and one custom answer per multi-select question.
+  z.object({action:z.literal('approve'),id,seq,request:id,answers:z.array(z.array(clean.max(400)).min(1).max(9)).min(1).max(4).optional()}).strict()
 ])
 function empty(){
   return {id:null,session:null,open:false,turn:0,started:false,scenario:null,children:[],calls:[],status:'idle',elapsedMs:0,reason:'',
-    summary:'',brief:'',project:null,gate:null,queued:0,usage:null,plan:[],observedModel:'',history:[]}
+    summary:'',brief:'',project:null,gate:null,queued:0,usage:null,issue:'',plan:[],observedModel:'',history:[]}
 }
 const stopped=(items,status)=>items.map(item=>['running','pending','requested'].includes(item.status)?{...item,status}:item)
 const isQuestion=g=>g?.kind==='AskUserQuestion'
@@ -77,14 +80,20 @@ export function workshop({open,backend='archive',push=()=>{},models=[],defaultMo
     const mismatch=result?.hash&&(result.hash!==files?.files.find(f=>f.name==='signal.js')?.hash||result.hash!==files?.test?.hash)
     const invalid=files?.error||(mismatch?'文件与试机版本不一致，请检查当前副本。':
       !files?.test?.ok&&changed&&!error&&!cancelled?'当前文件没有通过本地验证，请看试机记录。':'')
-    const reason=cancelled?'已停止。'+(files?.error?'无法核对副本，请检查文件。':changed?'本轮已完成的修改保留在'+(state.source==='rehearsal'?'演练':'隔离')+'副本中。':'本轮文件没有变化。'):unhandled?'还有未处理的请求，会话已终止。':
-      error?.safeMessage||(error?'本轮未完成。请检查 Claude Code 连接和模型。':'')||
+    const reason=cancelled?'已停止。'+(files?.error?'无法核对副本，请检查文件。':changed?'本轮已完成的修改保留在'+(state.source==='rehearsal'?'演练':'隔离')+'副本中。':'本轮文件没有变化。'):
+      error?.safeMessage||(unhandled?'还有未处理的请求，会话已终止。':'')||
+      (error?'本轮未完成。请检查 Claude Code 连接和模型。':'')||
       (unfinished?'仍有操作没有收到结束凭据。':'')||invalid||result?.reason||''
     const status=cancelled?'cancelled':reason?'failed':'complete'
+    // An earlier red instrument can still be visible when the provider
+    // stops. Keep that reading, but guide the user to the actual interruption.
+    const issue=status!=='failed'?'':files?.error||mismatch?'project':
+      ['timeout','budget','login','quota'].includes(error?.issue)?error.issue:
+      !error&&!unhandled&&!unfinished&&files?.test?.ok===false&&(changed||result?.issue==='verification')?'verification':'runtime'
     const summary=cancelled||unhandled||unfinished||mismatch||files?.error?'':result?.summary||''
     const history=state.history.concat({turn:state.turn,brief:state.brief,status,summary:summary||reason,
       calls:state.calls.length,changed:!!changed,test:files?.test?.ok??null}).slice(-8)
-    change({status,reason,history,project:files,open:!!project?.resumable&&!mismatch&&!files?.error,elapsedMs:Math.max(0,now()-token.started),
+    change({status,reason,issue,history,project:files,open:!!project?.resumable&&!mismatch&&!files?.error,elapsedMs:Math.max(0,now()-token.started),
       children:stopped(state.children,cancelled?'cancelled':'failed'),calls:stopped(state.calls,cancelled?'cancelled':'failed'),
       gate:null,queued:0,summary,usage:result?.usage??null})
   }
@@ -128,7 +137,7 @@ export function workshop({open,backend='archive',push=()=>{},models=[],defaultMo
         const files=inspect()
         if(!files||files.error)throw {safeMessage:'隔离工程异常。请另开一个会话。'}
         change({...fresh,project:files,session:project.session,open:!!project.resumable,
-          status:'permission',gate:{kind:'send',id:crypto.randomUUID()},queued:1})
+          status:'permission',gate:{kind:'send',id:crypto.randomUUID(),...project.limits},queued:1})
       }catch(error){
         change({...fresh,status:'failed',project:inspect(),reason:error?.safeMessage||'无法准备隔离工程。请检查本地目录。'})
       }

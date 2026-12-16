@@ -67,6 +67,7 @@ export function recording(states,source){
     copy.session='REPLAY'
     if(copy.project?.id)copy.project.id='BEACON'
     if(copy.gate){
+      delete copy.gate.expiresAt
       if(!requests.has(copy.gate.id))requests.set(copy.gate.id,'replay-'+copy.seq)
       copy.gate.id=requests.get(copy.gate.id)
     }

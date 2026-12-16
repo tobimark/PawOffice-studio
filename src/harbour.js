@@ -98,7 +98,7 @@ export function receiver(){
       for(let j=0;j<4;j++)rect(148+Math.sin(j*73+f*.23)*6,108+j*3,24-j*3,1,gold)
     }
     rect(0,119,256,25,'#081c2e')
-    print(job.source==='rehearsal'?'DEMO / 07':job.source==='fixture'?'LAB / 07':'SIGNAL / 07',12,18,10,white)
+    print(job.replay?'REPLAY / 07':job.source==='rehearsal'?'DEMO / 07':job.source==='claude'?'SIGNAL / 07':'LAB / 07',12,18,10,white)
     // The worn bezel has two clips covering the upper/lower right edges.
     // Keep every measurement inside the inner 208 pixels of phosphor.
     print(test.passed+'/'+test.total,185,18,11,ink)

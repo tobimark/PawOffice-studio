@@ -40,7 +40,23 @@ function arm(node){
   }
   requestAnimationFrame(check)
 }
-const book=new Set(['record','diff','sample','tests','results'])
+const book=new Set(['record','diff','sample','tests','results','question'])
+// CSS3D attaches the projection only when the camera settles. Measure the
+// actual surface there so pagination never relies on an estimated line count.
+function bindScroll(container){
+  const list=container.querySelector('.questions'),button=container.querySelector('[data-op=pageQ]')
+  if(!list||!button)return
+  const atBottom=()=>list.scrollTop+list.clientHeight>=list.scrollHeight-2
+  const update=()=>{
+    if(!container.contains(list))return
+    if(!list.isConnected||!list.clientHeight)return requestAnimationFrame(update)
+    button.hidden=list.scrollHeight<=list.clientHeight+1
+    button.textContent=atBottom()?'回顶 ↑':'下翻 ↓'
+  }
+  list.addEventListener('scroll',update,{passive:true})
+  button.addEventListener('click',()=>{list.scrollTop=atBottom()?0:list.scrollTop+Math.max(1,list.clientHeight-50)})
+  requestAnimationFrame(update)
+}
 const code=()=>state?.kind==='code'
 let firstView=location.hash.slice(1)
 let inspectBelt=false,trialId=null
@@ -63,6 +79,7 @@ function render(){
           scroll:node.querySelector('.questions').scrollTop}
       }
       node.stored=html;node.innerHTML=html
+      if(node===halo&&request)bindScroll(node)
       if(node===halo&&request&&replyDraft?.request===request&&node.querySelector('.questions')){
         node.querySelectorAll('input').forEach((e,i)=>{
           if(e.type==='text')e.value=replyDraft.fields[i]
@@ -186,7 +203,7 @@ async function send(action){
   const body={action,seq:state.seq}
   if(action==='start'){
     if(code()){
-      body.brief=ui.draft.replace(/\s+/g,' ').trim()
+      body.brief=ui.draft.trim()
       if(state.source==='rehearsal')body.scenario=exercises[ui.exercise][0]
     }else{
       const demo=inspectBelt&&state.config.backend==='archive'
@@ -234,6 +251,7 @@ function op(key){
   if(!key||!state||pending||disconnected||!room.settled)return
   clearTimeout(follow)
   if(key==='back')return aim('room')
+  if(key==='pageQ')return
   if(code()&&key==='pip')return room.helper.prompt(!room.helper.manual)
   if(code()&&key==='compose'&&!busy(state)){
     reset()
@@ -402,7 +420,9 @@ async function start(){
         e.preventDefault()
         op('start')
       }
-      if(!e.target.readOnly)return
+      // Radio and checkbox focus should still allow H. Never swallow text
+      // meant for a draft, a custom answer or the model filter.
+      if(!e.target.readOnly&&!e.target.matches('[type=radio],[type=checkbox]'))return
     }
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(code()&&(e.code==='KeyH'||e.key==='?')){

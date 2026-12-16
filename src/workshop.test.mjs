@@ -41,15 +41,17 @@ test('离线演练不能构造在线线路，在线服务不接受指定演练�
   assert(!local.dispatch({action:'configure',seq:0,backend:'claude',model:''}))
   assert.throws(()=>local.dispatch({action:'start',seq:0,brief:'test',cwd:'other'}))
   assert.throws(()=>local.dispatch({action:'start',seq:0,brief:'\u200B'}))
+  assert.throws(()=>local.dispatch({action:'start',seq:0,brief:'行\n\u0000尾'}))
+  assert.throws(()=>local.dispatch({action:'start',seq:0,brief:'前缀\u202E后缀'}))
   assert.throws(()=>workshop({backend:'claude'}))
   const app=host(()=>{ran++},undefined,{models:['known']})
   const act=make(app)
   assert(!act('configure',{backend:'claude',model:'other'}))
   assert(!act('start',{brief:'样例',scenario:'repair'}))
   assert(act('configure',{backend:'claude',model:'known'}))
-  assert(act('start',{brief:'  样例  '}))
+  assert(act('start',{brief:'  样例\n\treturn  7\n  '}))
   const s=app.snapshot()
-  assert.equal(s.brief,'样例')
+  assert.equal(s.brief,'样例\n\treturn  7')
   assert.equal(s.status,'permission')
   assert(!act('new'))
   assert(!act('configure',{backend:'archive',model:''}))
@@ -178,6 +180,28 @@ test('仍有未答请求时的成功结果不得计为完成，后续迟到回�
   assert(!act('approve',{request:old,answers:[['试试']]}))
   app.close()
 })
+test('超时报告撤销队列并保留原始原因。前一版试机不改变本轮中断结论',async()=>{
+  let answer
+  const app=host(async({ask})=>{
+    answer=ask(toolGate)
+    throw Object.assign(new Error('private'),{issue:'timeout',safeMessage:'超出等待时限。'})
+  },()=>({files:[{name:'signal.js',after:seed}],test:testSignal(seed)}))
+  const act=make(app)
+  act('start',sending);act('approve')
+  const id=app.snapshot().gate.id
+  await flush()
+  const s=app.snapshot()
+  invariant(s)
+  assert.equal(s.issue,'timeout')
+  assert.equal(s.status,'failed')
+  assert.equal(s.reason,'超出等待时限。')
+  assert(!(await answer).allow)
+  assert(!act('approve',{request:id,answers:[['无效']]}))
+  assert(!JSON.stringify(s).includes('private'))
+  assert(act('start',sending))
+  assert.equal(app.snapshot().issue,'')
+  app.close()
+})
 test('预置片段走同一工作室状态机，可重现、可标定且不把模拟标成实测',async()=>{
   for(const name of Object.keys(titles)){
     const c=await clip(name)
@@ -190,6 +214,7 @@ test('预置片段走同一工作室状态机，可重现、可标定且不把�
     }
     const s=c.frames.at(-1).state
     assert.equal(s.status,name==='fault'?'failed':['stop','cancel','discard'].includes(name)?'cancelled':'complete')
+    if(name==='fault')assert.equal(s.issue,'verification')
     if(name==='deny'||name==='readonly')assert.equal(s.project.files[0].after,seed)
     if(['repair','burst','question'].includes(name)){
       assert.equal(s.project.files[0].after,fixed)

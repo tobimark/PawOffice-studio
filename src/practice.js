@@ -86,7 +86,7 @@ export function practice(clock=globalThis){
         await pause(880)
       }
       const next=scenario==='fault'?seed.replace('tick % 7','tick % 6'):fixed
-      if(code===next)return {summary:test.ok?'演练副本已修好，本轮复测通过，没有继续修改。':'仍是六拍，信标复测失败。请换到修复演练。',reason:test.ok?'':'当前文件没有通过本地验证，请看试机记录。'}
+        if(code===next)return {summary:test.ok?'演练副本已修好，本轮复测通过，没有继续修改。':'仍是六拍，信标复测失败。请换到修复演练。',reason:test.ok?'':'当前文件没有通过本地验证，请看试机记录。',issue:test.ok?'':'verification'}
       const edit=make('Edit','signal.js','Mica','pending')
       update()
       const answer=await ask({kind:'Edit',call:edit.id,actor:'Mica',file:'signal.js',preview:describeFile('signal.js',code,next)})

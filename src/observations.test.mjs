@@ -185,6 +185,21 @@ test('提问去重，内部思考、路径和原始工具数据不进入可见�
   assert.equal(visible('可读 <thinking>PRIVATE</thinking> sk-fakevalue'),'可读  [已隐去]')
   assert.equal(t.observe({...done,result:'<think>PRIVATE</think>答复'}).summary,'答复')
   assert.throws(()=>t.observe({...done,is_error:true,result:'401 PRIVATE'}),/检查 Claude Code/)
+  for(const [subtype,result,issue] of [['error','401','login'],['error','429','quota'],['error_max_budget_usd','','budget']]){
+    assert.throws(()=>t.observe({...done,is_error:true,subtype,result}),error=>error.issue===issue)
+  }
+})
+test('断线、超时、线路故障及验证失败要有不同的返程，旧的错拍不能遮盖真实原因',()=>{
+  const task={kind:'code',status:'failed',children:[],calls:[],source:'claude',
+    project:{test:{ok:false,actual:[2],expected:[0]}}}
+  for(const [issue,where,words] of [['timeout','desk',/超时/],['budget','desk',/费用/],['quota','rack',/额度/],
+    ['login','rack',/未获授权/],['verification','run',/第 1 拍/],['runtime','halo',/中央台/]]){
+    const state={...task,issue}
+    const card=guidance(state)
+    assert.equal(card.target,where)
+    assert.match(card.text,words)
+    assert.equal(guidance(state,{lost:true}).kind,'lost')
+  }
 })
 test('导航状态优先级高于浏览偏好，逐个工位都可问询且没有执行动作',()=>{
   const job={kind:'code',status:'idle',children:[],calls:[],source:'rehearsal'}
@@ -200,7 +215,7 @@ test('导航状态优先级高于浏览偏好，逐个工位都可问询且没�
       }
     }
   }
-  const routes=new Set(['room','desk','halo','rack','screen','forge','archive','edit','rover','run','kite','record','tests','results','compose','sample','diff','more','crew'])
+  const routes=new Set(['room','desk','halo','rack','screen','forge','archive','edit','rover','run','kite','record','tests','results','compose','sample','diff','question','more','crew'])
   assert(all.every(card=>card.actions.every(([verb])=>routes.has(verb))))
   assert.match(pointAt(job,'pip'),/H/)
   assert.match(pointAt(job,'belt'),/坩埚/)

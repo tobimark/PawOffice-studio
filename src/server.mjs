@@ -37,7 +37,7 @@ export function project(dir){
 }
 
 export async function listen({dir=file('.local/'),open=openClaude,port=0,observe=()=>{},html,backend='claude',
-  legacy=false,fixture,models,lab=false,take}={}){
+  legacy=false,fixture,fixtureCli=false,models,lab=false,take}={}){
   if(lab&&(backend!=='archive'||legacy||fixture))throw Error('评审模式只能使用离线演练。')
   const offline=!legacy&&backend==='archive'
   html??=await page(offline,{legacy,lab,take})
@@ -48,7 +48,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   }
   const list=offline?{}:models??localModels()
   const studio=legacy?team({open,backend,...list,...project(dir),push}):workshop({
-    backend,...list,push,source:fixture?'fixture':'claude',
+    backend,...list,push,source:fixture?fixtureCli?'fixture':'controller':'claude',
     open:offline?undefined:fixture??(options=>codeProject({...options,root:new URL('samples/',dir)}))
   })
   let origin,trial
@@ -87,7 +87,9 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
       let size=0
       for await(const part of req){
         size+=part.length
-        if(size>(legacy?2048:16384))return end(413)
+        // Four questions, each with eight answers plus custom text. Bound
+        // UTF-8 bytes separately from the form's UTF-16 character limits.
+        if(size>(legacy?2048:48*1024))return end(413)
         data.push(part)
       }
       return end(studio.dispatch(JSON.parse(Buffer.concat(data).toString()))?204:409)

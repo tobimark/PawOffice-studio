@@ -14,6 +14,7 @@ const sheets={
   claude:set.map(x=>'claude/'+x),
   'claude-team':['02-guide','04-escort','06-crew','06-scout','07-question','08-answer','09-summon','10-wait','11-edit','12-diff','14-summary','17-beacon'].map(x=>'claude-team/'+x),
   'claude-default':set.map(x=>'claude-default/'+x),
+  'claude-desk':['03-desk','05-send','06-crew','06-scout','07-question','08-answer','09-summon','10-wait','11-edit','12-diff','14-summary','15-tests','16-record','16-files','17-beacon'].map(x=>'claude-desk/'+x),
   'pip':['01-hello','03-team','05-forge','08-air','09-desk','11-here','14-signal','15-choice','17-fault','18-tester','19-diagnosis','21-workers','22-second','24-result','26-screen'].map(x=>'pip/'+x),
   fixture:set.map(x=>'fixture/'+x)
 }

@@ -4,7 +4,7 @@ import {guidance,pointAt} from './directions.js'
 export {guidance} from './directions.js'
 
 const logo='<svg class="eye" aria-hidden="true" viewBox="0 0 34 24"><path d="M1 3h4v2h4V3h5V1h6v2h5v2h4V3h4v7h-4v7h-3v4h-5v2h-8v-2H8v-4H5v-7H1z" fill="#f3d9a8"/><path d="M12 5h10v2h4v10h-4v3H12v-3H8V7h4z" fill="#172533"/><path d="M14 7h6v2h2v6h-2v2h-6v-2h-2V9h2z" fill="currentColor"/><path d="M15 9h4v5h-4z" fill="#fffadc"/></svg>'
-const lenses=new Set(['record','tests','results','sample','diff'])
+const lenses=new Set(['record','tests','results','sample','diff','question'])
 const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite',...lenses])
 const navTarget={compose:'desk'}
 const explainOnArrival=new Set(['archive','forge','run','edit','rover','kite','screen','rack'])
@@ -46,7 +46,7 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
   function refresh(){
     if(job?.kind!=='code')return
     const next=guidance(job,{lost,manual:manual||!!arrived?.explain&&arrived.target===place,more,place,slow,mode,confirm})
-    const source=job.replay?'回放 · '+job.replay:job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
+    const source=job.replay?'回放 · '+job.replay:job.source==='controller'?'控制器测试':job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
     const key=[next.kind,next.text,source,manual,more,quietMode,...next.actions.flat()].join('/')
     card=next
     if(key===last)return

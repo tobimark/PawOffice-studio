@@ -7,6 +7,13 @@ const desk=['desk','去米卡桌边'],hall=['halo','去投影台'],help=['more',
 const tests=['tests','逐拍核对'],room=['room','回全景'],results=['results','查看成果'],next=['compose','继续委托']
 const labels={Read:'读取文件',Edit:'修改程序',Write:'写入程序',Grep:'检索内容',Glob:'查找文件',Agent:'派遣子任务',Test:'试机',AskUserQuestion:'提问',Bash:'执行命令'}
 const sample=['sample','看样例'],crew=['crew','找伙伴'],diff=['diff','看完整差异']
+// Same local machine as the CLI. This is the host's actual hard stop,
+// never a model completion estimate or a timer based on the animation clock.
+export function timeLimit(job){
+  if(job.replay||!Number.isSafeInteger(job.gate?.expiresAt))return ''
+  const date=new Date(job.gate.expiresAt)
+  return [date.getHours(),date.getMinutes(),date.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':')
+}
 const who=id=>stationFor(id)?.label||(id==='Mica'?'米卡':'子任务')
 const explain={
   Wisp:'读带机调文件、找名字、搜内容。看卷盘和屏幕上的检索信号。',
@@ -83,6 +90,8 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
 }
 export function guidance(job,{lost=false,more=false,manual=false,place='room',slow=false,mode,confirm}={}){
   if(lost)return card('lost','home','和工作室断开了。正在重连，暂时无法确认进度。',room)
+  const limit=timeLimit(job)
+  const expiry=limit?'本轮到 '+limit+' 自动停止。':''
   if(manual&&place==='halo'&&needsDecision(job)){
     const offline=job.source==='rehearsal'
     if(job.replay)return card('ask','halo','这里只回放当时的请求。决定键已锁定。可以用评审室里的时间轴前后查看。',job.status==='approval'?diff:sample,room)
@@ -91,14 +100,14 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
       '点「开始演练」只在内存运行。想换场景就点「取消」，回桌边用 ↻ 切换。':
       '点「允许本轮」才会发给模型，可能计费。只允许查样例、派只读任务和试机。写入还会单独问你。',sample,room)
     if(job.status==='question')return card('ask','halo',
-      '逐题选择或自己填写，再发回答复。离开台前会保留草稿。这一步不会授权写入。',record,room)
+      '逐题选择或自己填写。完整问题里有选项说明，返回后保留草稿。答复不会授权写入。'+expiry,['question','完整问题'],record,room)
     if(job.status==='approval')return card('ask','halo',offline?
       '先看改动。「模拟同意」只改内存。拒绝后仍能查看米卡的回报。':
-      '先核对差异。「允许一次」只批准这次写入。拒绝后本轮不能再写入。',diff,record,room)
+      '先核对差异。「允许一次」只批准这次写入。拒绝后本轮不能再写入。'+expiry,diff,record,room)
   }
   if(job.status==='permission')return card('ask','halo',job.source==='rehearsal'?'先到投影台确认演练。这里不会调用模型。':'米卡在等你确认发送范围。跟我去中央台。',hall)
-  if(job.status==='approval')return card('ask','halo','米卡想'+(job.gate?.kind==='Write'?'写入':'修改')+' signal.js。到台前看看差异，再决定。',['halo','核对改动'])
-  if(job.status==='question')return card('ask','halo','米卡有个问题，需要你来选。',['halo','去回答'])
+  if(job.status==='approval')return card('ask','halo','米卡想'+(job.gate?.kind==='Write'?'写入':'修改')+' signal.js。到台前看看差异，再决定。'+expiry,['halo','核对改动'])
+  if(job.status==='question')return card('ask','halo','米卡有个问题，需要你来选。'+expiry,['halo','去回答'])
   if(job.status==='stopping')return card('wait','home','已发出停止请求，等会话退出。',place==='halo'?record:hall)
   if(more==='crew')return card('crew','home','工位灯亮起表示接到了任务。设备也会响应其他伙伴的操作。',
     ...seats.filter(s=>s.shot!==place).map(s=>[s.shot,s.label+' · '+s.duty]),help)
@@ -123,7 +132,12 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   }
   if(job.status==='failed'){
     if(job.project?.error)return card('error','desk','这个副本无法核对。去米卡桌边点「新会话」，换份样例。',desk,record)
-    if(test&&!test.ok)return card('error','run','信标还没通过试机。'+firstMiss(test),['tests','看故障'],['desk','调整委托'],['run','去试机台'])
+    if(job.issue==='timeout')return card('error','desk','这轮超时了，待办已撤销。先看当前文件，再决定是否重新委托。',sample,['desk','调整委托'],record)
+    if(job.issue==='budget')return card('error','desk','这轮已到 CLI 的费用上限。核对进度后，可以缩小委托范围。',record,['desk','调整委托'])
+    if(job.issue==='login'||job.issue==='quota')return card('error','rack',
+      job.issue==='login'?'模型连接未获授权。请检查登录和所选线路。':'模型限流或额度不足。可以稍后再试，或到右墙检查线路。',
+      ['rack','检查线路'],record,desk)
+    if(job.issue==='verification'&&test&&!test.ok)return card('error','run','信标还没通过试机。'+firstMiss(test),['tests','看故障'],['desk','调整委托'],['run','去试机台'])
     return card('error','halo','这轮没能完成。先到中央台查原因。',hall,record,['rack','检查线路'])
   }
   if(job.status==='cancelled')return card('rest','home',job.started?'停止了。已经发生的操作可在记录里核对。':'没发出去。你的委托还在桌上。',desk,...(job.turn?[record]:[]))

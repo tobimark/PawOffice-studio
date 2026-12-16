@@ -120,6 +120,15 @@ export function freight(stage){
     const pad=pads[i]||pads[0]?.clone()
     if(pad&&!pad.parent)root.add(pad)
     const displays=new Map()
+    // All ten payloads share the same two materials. Prepare one real slot
+    // for the scene's compileAsync pass. It stays empty until flow issues a
+    // matching item, including while the first permission request is open.
+    if(i===0){
+      const read=prototypes.get('Read').clone()
+      read.visible=false
+      root.add(read)
+      displays.set('Read',read)
+    }
     return {pad,displays}
   })
   let kind=null

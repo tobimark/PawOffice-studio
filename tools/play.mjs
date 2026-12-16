@@ -16,17 +16,19 @@ import {recording} from './rehearsals.mjs'
 import {stationFor} from '../src/roles.js'
 
 const option=k=>process.argv.includes('--'+k)
-const live=option('live'),fixture=option('fixture'),consult=live&&option('consult')
+const live=option('live'),fixture=option('fixture'),example=live&&option('example-team')
+const consult=live&&(option('consult')||example)
 const vanilla=live&&option('default')
 if(vanilla&&consult)throw Error('Choose a single prompt.')
 if(live&&fixture)throw Error('Choose a single mode.')
 const source=live?'claude':fixture?'fixture':'rehearsal'
-const target=file('evidence/p1/'+source+(consult?'-team':vanilla?'-default':'')+'/')
+const target=file('evidence/p1/'+source+(example?'-desk':consult?'-team':vanilla?'-default':'')+'/')
 mkdirSync(target,{recursive:true})
 const dest=name=>fileURLToPath(new URL(name,target))
 const model=live?localModels().defaultModel:'claude-sonnet-4-6'
 if(live&&!/^auto\/deepseek-v4\.1-flash(?:\[1m\])?$/i.test(model))throw Error('Live test expects the approved default model.')
 const states=[],timeline=[]
+let accepted=fixed
 let epoch
 const stub=fixture?await signalFixture({ask:true,testTool:true,delayMs:570}):null
 const dir=file('../.cache/paid/browser/')
@@ -35,7 +37,7 @@ const app=fixture||live?await listen({dir,models:{models:[model],defaultModel:mo
   epoch??=performance.now()
   timeline.push({at:performance.now()-epoch,state:s})
 },
-  fixture:fixture?()=>codeProject({root:stub.lab.cwd,model,env:stub.env,bin:stub.bin}):undefined}):null
+  fixtureCli:fixture,fixture:fixture?()=>codeProject({root:stub.lab.cwd,model,env:stub.env,bin:stub.bin}):undefined}):null
 const url=app?.origin||file('../Workshop.html').href
 const view=option('full')?{width:1920,height:1080}:{width:1440,height:810}
 const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -77,7 +79,16 @@ try{
   await shot('02-guide',1480)
   await guide('desk')
   await see('desk')
-  if(live&&!vanilla){
+  assert(await page.locator('#desk .top').evaluate(e=>{
+    const name=e.querySelector('.byline')
+    return e.scrollWidth<=e.clientWidth+1&&name.offsetHeight<35
+  }),'Clipped desk header')
+  if(example){
+    await hit('example')
+    await wait(850)
+    await hit('example')
+    assert.match(await page.locator('#brief').inputValue(),/两位只读子代理/)
+  }else if(live&&!vanilla){
     await page.locator('#brief').fill(consult?
       '雾港信标提前重启。请并行派两个前台子任务，scout 只读查 README.md 的规则，reviewer 只读检索 signal.js 的周期。主会话也读文件。修改前调用 AskUserQuestion 问“要修复信标吗？”，选项为“修复并验证”和“只看原因”。获选修复时只把 tick % 7 改为 tick % cycle.length，然后运行 mcp__harbor__test_signal。请用三句话说明原因、改动和验证。':
       '雾港信标提前重启。请让一位前台 scout 子代理只读复核规则，主会话也读取 signal.js。只把 tick % 7 改为 tick % cycle.length，然后运行 mcp__harbor__test_signal 并说明原因。')
@@ -112,9 +123,20 @@ try{
     await guide('halo')
     await see('halo')
     await shot('08-answer',320)
-    const option=consult?states.at(-1).gate.questions[0].options.findIndex(o=>o.label==='修复并验证'):0
-    assert(option>=0&&states.at(-1).gate.questions.length===1)
-    await page.locator('#halo input[value="'+option+'"]').check()
+    const questions=states.at(-1).gate.questions
+    assert.equal(questions.length,1)
+    const options=questions[0].options.map(o=>o.label)
+    let response=consult?options.indexOf('修复并验证'):0
+    if(example){
+      console.log('Question:',questions[0].question,options)
+      // Only a single unambiguous repair choice may be selected in this
+      // opt-in demonstration. It never grants any write.
+      const choices=options.filter(t=>/修复|修好/.test(t)&&!/[否不别先仅只拒缓放]/.test(t))
+      assert.equal(choices.length,1)
+      response=options.indexOf(choices[0])
+    }
+    assert(response>=0)
+    await page.locator('#halo input[value="'+response+'"]').check()
     await linger(1250)
     await hit('approve')
   }
@@ -125,7 +147,8 @@ try{
     const s=states.at(-1)
     assert.equal(s.project.files[0].after,seed)
     assert.equal(s.gate.file,'signal.js')
-    assert.equal(s.gate.preview.after,fixed)
+    if(example&&s.gate.preview.after===seed.replace('tick % 7','tick % 8'))accepted=s.gate.preview.after
+    assert.equal(s.gate.preview.after,accepted)
   }
   await guide('halo')
   await see('halo')
@@ -150,6 +173,12 @@ try{
   await page.locator('[data-read=record]').click()
   await shot('16-record',260)
   await linger(2100)
+  if(example){
+    await page.locator('[data-read=sample]').click()
+    assert.equal((await page.locator('#reader pre').first().textContent()).trim(),accepted.trim())
+    await shot('16-files',500)
+    await linger(2200)
+  }
   await key('Escape')
   await choose('body:not(.reading)')
   await key('8')
@@ -167,7 +196,7 @@ try{
   await shot('18-home',2500)
   if(app){
     const s=states.at(-1)
-    assert.equal(s.project.files[0].after,fixed)
+    assert.equal(s.project.files[0].after,accepted)
     assert.equal(s.project.test.hash,s.project.files[0].hash)
     assert(s.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done'))
     if(consult)assert(s.children.filter(c=>c.status==='done').length>=2)

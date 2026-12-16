@@ -1,6 +1,6 @@
 /* Pip's local speech and the workbench's full-size reading mode. */
 #pip-keys{display:none;position:fixed;bottom:18px;left:20px;align-items:center;gap:7px;z-index:3;opacity:.8}
-body:is([data-source=claude],[data-source=rehearsal],[data-source=fixture]):not(.reading) #pip-keys{display:flex}
+body:is([data-source=claude],[data-source=rehearsal],[data-source=fixture],[data-source=controller]):not(.reading) #pip-keys{display:flex}
 #pip-keys:hover,#pip-keys:focus-within{opacity:1}
 body:is([data-shot=room],[data-shot=escort],[data-shot=desk],[data-shot=halo],[data-shot=rack],[data-shot=body]) #pip-keys:not(:focus-within){
   transform:translateX(-150%)}
@@ -56,6 +56,9 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #desk .terminal svg{height:97px}
 #desk .terminal small{font:600 39px "Microsoft YaHei UI";letter-spacing:3px;color:#99d9c8}
 #desk .terminal b{font-size:69px;color:var(--w);letter-spacing:4px}
+#desk .top:has(.byline){gap:9px}
+#desk .top .byline{white-space:nowrap;letter-spacing:0}
+#desk .top:has(.byline) button{padding-inline:7px}
 #desk .copy{max-height:111px}
 #halo .gate-pair{display:flex;gap:14px;align-items:center;margin-left:35px;padding-left:28px;border-left:2px solid #68c0ba55}
 #halo .gate-pair [data-op=discard]{color:#ffcbab}
@@ -71,8 +74,10 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 }
 #halo .snippet code{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
 .plus{color:#8df9b6}.minus{color:#ffb397}
-#halo .questions{overflow-y:auto;touch-action:pan-y;scrollbar-color:#75dbc9 #071d28}
-#halo fieldset{margin:0 0 10px;border:0;padding:0;display:grid;gap:5px}
+#halo .questions{overflow-y:auto;overflow-x:hidden;min-height:0;touch-action:pan-y;scrollbar-color:#75dbc9 #071d28}
+#halo .questions:focus-visible{outline:2px solid var(--g);outline-offset:3px}
+#halo fieldset{min-width:0;margin:0 0 10px;border:0;padding:0;display:grid;gap:5px}
+#halo fieldset:last-child{margin-bottom:0}
 #halo legend{color:var(--w);font-size:24px;padding-bottom:8px;overflow-wrap:anywhere}
 #halo .required legend{color:var(--g)}
 #halo fieldset:not(.required) legend small{display:none}
@@ -82,6 +87,13 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #halo label input{width:22px;height:22px;flex-shrink:0;accent-color:var(--g)}
 #halo label input:focus-visible{outline:2px solid var(--g)}
 #halo input.other{width:100%;padding:5px 0;font-size:20px}
+#halo .compact legend{font-size:20px;letter-spacing:0;line-height:1.35;max-width:100%}
+#halo .compact legend i{color:var(--p);font-style:normal}
+#halo .compact label{font-size:21px;padding:4px 8px;line-height:1.21;min-width:0}
+#halo .compact label span{min-width:0}
+#halo [data-op=pageQ]{color:var(--g);padding-inline:6px}
+#halo [data-op=pageQ]:hover,#halo [data-op=pageQ]:focus-visible{color:#10202a}
+#halo [data-op=question]{padding-inline:12px}
 #halo .seat.waiting{border-color:var(--g);color:var(--g)}
 #halo .seat.failed{border-color:#ff8c76;color:#ffad98}
 #reader{
@@ -114,7 +126,14 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
   font:500 .96em/1.71 Consolas,"Microsoft YaHei UI",monospace;
   letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2
 }
-#reader pre{padding:15px 21px;background:#06151daa;border-left:3px solid #397479;margin:12px 0;color:#e2f2ef}
+#reader pre,#reader .answer{padding:15px 21px;background:#06151daa;border-left:3px solid #397479;margin:12px 0;color:#e2f2ef}
+#reader .answer{white-space:pre-wrap;line-height:1.75;letter-spacing:0}
+#reader .answer strong,.tube .copy strong{color:#ffe0a2}
+#reader .answer code,.tube .copy code{color:#97efd8;font-family:Consolas,monospace}
+#reader .answer code{background:#1b3d42;padding:1px 5px;border-radius:3px;font-size:.95em}
+#reader .sample-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#reader .sample-head h2{margin-bottom:4px}
+#reader .sample-head button{color:var(--cyan);border:1px solid #397479;font-size:.87em}
 #reader .source-code{font-size:1.06em;line-height:2}
 #reader .source-code .plus{background:#15583e7a}
 #reader .source-code .minus{background:#83292c7a}
@@ -130,6 +149,7 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #reader .report{margin:12px 0;padding:8px 15px;border-left:2px solid var(--gold)}
 #reader .report b,#reader li b{color:var(--white)}
 #reader .report p{margin:2px 0 0}
+#reader .full-question{font-weight:600;color:var(--white)}
 #reader li{padding:9px 0;display:grid;grid-template-columns:6em 8em 1fr 5em;gap:0 8px;border-top:1px solid var(--line)}
 #reader li small{grid-column:1/-1;font-family:Consolas,"Microsoft YaHei UI",monospace}
 #reader ol{list-style:none;padding:0}

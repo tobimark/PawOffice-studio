@@ -35,7 +35,8 @@ const exercise=async app=>{
   await status(send('{'),400)
   await status(send({...start,cwd:'other'}),400)
   await status(send({...start,backend:'claude'}),400)
-  await status(send({...start,brief:'x'.repeat(17000)}),413)
+  await status(send({...start,brief:'x'.repeat(17000)}),400)
+  await status(send({...start,brief:'字'.repeat(17000)}),413)
   await status(send({...start,seq:8}),409)
   await status(send(start),204)
   await status(send(start),409)
@@ -44,7 +45,7 @@ const exercise=async app=>{
   const data=new TextDecoder().decode((await reader.read()).value)
   assert.match(data,/^event: restore\ndata: /)
   const gate=JSON.parse(data.split('data: ')[1])
-  assert.equal(gate.source,'fixture')
+  assert.equal(gate.source,'controller')
   assert.equal(gate.status,'permission')
   assert.deepEqual(gate.calls,[])
   const answer={action:'discard',id:gate.id,seq:gate.seq,request:gate.gate.id}

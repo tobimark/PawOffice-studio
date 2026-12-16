@@ -140,7 +140,10 @@ export async function createStage(canvas,pack,qa,report) {
     vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:pack.sky
   }))
-  atmosphere.renderOrder=-2;bay.add(atmosphere)
+  // The sky writes no depth. Render it last among opaque surfaces so the
+  // existing depth test rejects covered sky pixels before shading the clouds.
+  atmosphere.name='Atmosphere'
+  atmosphere.renderOrder=999;bay.add(atmosphere)
   const glow=(parent,x,y,z,tint,size,opacity)=>{
     const item=new T.Sprite(new T.SpriteMaterial({map:soft,color:tint,opacity,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
     item.scale.setScalar(size);item.position.set(x,y,z);parent.add(item)
@@ -216,4 +219,30 @@ export async function createStage(canvas,pack,qa,report) {
     lens.draw()
   }
   return {focus,lens,renderer,camera,scene,pip,aerial,resources,obj,glow,ground,resize,draw,rt,bay,shadow,key,rim,materialize,paintChips}
+}
+
+// Three r187 sets IncidentLight.visible to false only for zero RGB from
+// point/spot lights. Skip their BRDF, retaining the exact attenuation, shadow
+// tests, environment and contribution of every lamp that reaches this pixel.
+// Patch this scene's PBR materials after the wear, scanner and cast hooks.
+export function skipDarkLights(scene){
+  const chunk=T.ShaderChunk.lights_fragment_begin
+  const lit=chunk.replaceAll('RE_Direct( directLight,','if ( directLight.visible ) RE_Direct( directLight,')
+  if(lit===chunk)return
+  const materials=new Set()
+  scene.traverse(node=>{
+    const m=node.material
+    if(Array.isArray(m)){for(const part of m)materials.add(part)}
+    else if(m)materials.add(m)
+  })
+  for(const m of materials){
+    if(!m.isMeshStandardMaterial)continue
+    const prepare=m.onBeforeCompile,key=m.customProgramCacheKey()
+    m.onBeforeCompile=function(program,renderer){
+      prepare.call(this,program,renderer)
+      program.fragmentShader=program.fragmentShader.replace('#include <lights_fragment_begin>',()=>lit)
+    }
+    m.customProgramCacheKey=()=>key+'-lit-only'
+    m.needsUpdate=true
+  }
 }
