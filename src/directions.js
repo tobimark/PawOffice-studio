@@ -1,11 +1,13 @@
 // Pip may point at a machine or open a read-only lens. The vocabulary
 // deliberately has no submit, switch backend, answer, grant or stop verbs.
 import {active,needsDecision,seats,stationFor} from './roles.js'
-import {currentChild,seatState} from './signals.js'
+import {currentChild,deviceFor,seatState} from './signals.js'
 
 const desk=['desk','去米卡桌边'],hall=['halo','去投影台'],help=['more','找设备'],record=['record','查看记录']
 const tests=['tests','逐拍核对'],room=['room','回全景'],results=['results','查看成果'],next=['compose','继续委托']
-const labels={Read:'读取文件',Edit:'修改程序',Write:'写入程序',Grep:'检索内容',Glob:'查找文件',Agent:'派遣子任务',Test:'试机',AskUserQuestion:'提问'}
+const labels={Read:'读取文件',Edit:'修改程序',Write:'写入程序',Grep:'检索内容',Glob:'查找文件',Agent:'派遣子任务',Test:'试机',AskUserQuestion:'提问',Bash:'执行命令'}
+const sample=['sample','看样例'],crew=['crew','找伙伴'],diff=['diff','看完整差异']
+const who=id=>stationFor(id)?.label||(id==='Mica'?'米卡':'子任务')
 const explain={
   Wisp:'读带机调文件、找名字、搜内容。看卷盘和屏幕上的检索信号。',
   Forge:'托盘装的是工具请求。短时间来得太多会合批，空闲时皮带会停。',
@@ -14,7 +16,7 @@ const explain={
   Rover:'测绘桌留给规划任务。米卡派了任务，工位灯才会亮。',
   Kite:'审查台用来复核。阿卷会拿起两张片子比对。'
 }
-const badge={running:'执行中',pending:'待核准',requested:'派出中',done:'已回报',cancelled:'已停止',failed:'未完成',waiting:'等答复'}
+const badge={running:'执行中',pending:'待核准',requested:'派出中',done:'已回报',cancelled:'已停止',failed:'未完成',waiting:'等答复',denied:'已拒绝'}
 const card=(kind,target,text,...actions)=>({kind,target,text,actions})
 const nearby=spot=>seats.find(s=>s.shot===spot)
 const shortcuts={
@@ -40,34 +42,70 @@ export function firstMiss(t){
   const name=v=>v<0?'越界':v===0?'熄灭':v===1?'微亮':'点亮'
   return '第 '+(i+1)+' 拍应'+name(t.expected[i])+'，实测'+name(t.actual[i])+'。'
 }
-function explainPlace(job,place){
+function explainPlace(job,place,{mode='',confirm=''}={}){
   const t=job.project?.test
   const seat=nearby(place)
   if(seat){
     const c=currentChild(job,seat.id)
-    const role=c?seat.label+'这次'+(badge[seatState(job,seat.id)]||'待命')+'。':seat.label+'没有接到子任务。'
-    const what=seat.id==='Skiff'&&t?firstMiss(t):explain[seat.id]
-    return card('place',place,role+what,seat.id==='Skiff'&&t?tests:job.calls.length?record:hall,room,help)
+    const role=c?seat.label+' · '+(badge[seatState(job,seat.id)]||'待命')+'。':seat.label+'没有接到子任务。'
+    const recent=job.calls.findLast(a=>deviceFor(a.kind)===seat.id)
+    const cause=recent&&labels[recent.kind]?who(recent.actor)+labels[recent.kind]+'，'+
+      (recent.status==='done'?'已完成':badge[recent.status]||'查看记录')+'。':''
+    const what=seat.id==='Skiff'&&t?.actual?.length?firstMiss(t):cause||explain[seat.id]
+    return card('place',place,role+what,seat.id==='Skiff'&&t?.actual?.length?tests:job.calls.length?record:hall,room,crew)
   }
   if(place==='screen')return card('place','screen',t?.actual?.length?
     '下方的短线指向当前拍，红格是错拍。'+firstMiss(t):'左墙接收机。试机后，这里会按实际节拍播放信标。',t?tests:desk,room,help)
-  if(place==='rack')return card('place','rack',active(job)?'工作中不能换线路。右上角可以调声音。':
-    '这里选整个会话的线路，子任务跟随米卡。点右上角校准能调声音。',desk,room,help)
-  if(place==='desk'&&job.status==='idle')return card('place','desk',job.source==='rehearsal'?
-    '点左边带 ↻ 的标签能换演练。选好后点「交给米卡」。':'可以改写委托。先看看雾港样例，再交给米卡。发送前还能取消。',['sample','看样例'],room,help)
-  if(place==='halo'&&job.status==='idle')return card('place','halo','每盏工位灯只代表一个子任务。点名字就能去看它。我跟着米卡，不占位。',desk,room,help)
+  if(place==='rack')return card('place','rack',mode==='cal'?'点声场调声音，点我的名字可选「只提醒要事」。按 H 还是能叫到我。':
+    active(job)?'工作中不能换线路。点右上角「校准」可以调声音。':
+    job.source==='rehearsal'?'当前是本地演练，不会调用模型。点右上角「校准」调声音和像素。':
+    '这里选整个会话的线路，子任务跟随米卡。点右上角「校准」调声音。',desk,room,help)
+  if(place==='desk'){
+    if(active(job))return card('place','desk','这是本轮委托。工作中可以到投影台看分工或停止，结束后再接着聊。',hall,record,room)
+    if(job.status==='complete'&&mode!=='compose')return card('place','report','这张回执只显示摘要。打开成果看答复和文件，或继续这一份委托。',results,next,help)
+    if(job.project?.error)return card('place','desk','当前副本无法核对。点左下方「新会话」，用新副本继续。',record,help)
+    if(job.status==='failed'||job.status==='cancelled')return card('place','desk',
+      job.source==='rehearsal'?'点 ↻ 选「修复信标」再交给米卡。新会话会从初始文件重来。':
+      '先核对当前文件。可以直接调整委托并重试，或点「新会话」从初始文件重来。',sample,...(t?[tests]:[]),help)
+    return card('place','desk',job.source==='rehearsal'?
+      '点左边带 ↻ 的标签能换演练。选好后点「交给米卡」。':'可以改写委托。先看看雾港样例，再交给米卡。发送前还能取消。',sample,room,help)
+  }
+  if(place==='halo'){
+    if(confirm)return card('place','halo',confirm==='cancel'?'停止会撤销待批操作。已经发生的操作不会回滚。':
+      '确认后这台设备会清空会话显示。想保留当前会话就点「返回」。',record,room)
+    if(job.status==='idle')return card('place','halo','工位灯表示米卡派出的子任务。点名字就能去看它。我跟着米卡，不占位。',desk,crew,room)
+    if(active(job))return card('place','halo','点工位看任务和回报。「停止」会先让你确认，不会撤回已经完成的修改。',record,crew,room)
+    if(job.status==='failed')return card('place','halo','先看本轮未完成的原因，核对已发生的操作。想重试就去调整委托。',record,desk,help)
+    if(job.status==='cancelled')return card('place','halo',job.started?'这轮已停止。已完成的操作保留在记录里。':'这次没有发送，回桌边还能修改委托。',desk,record,room)
+  }
   if(place==='sky'||place==='duo'||place==='body'||place==='port'||place==='starboard')return card('place','home',
     place==='body'?'点编号换米卡的机体，试试打招呼。':'想回去时按 Esc，或点「回全景」。需要我时按 H。',room,desk,help)
 }
-export function guidance(job,{lost=false,more=false,manual=false,place='room',slow=false}={}){
+export function guidance(job,{lost=false,more=false,manual=false,place='room',slow=false,mode,confirm}={}){
   if(lost)return card('lost','home','和工作室断开了。正在重连，暂时无法确认进度。',room)
+  if(manual&&place==='halo'&&needsDecision(job)){
+    const offline=job.source==='rehearsal'
+    if(job.replay)return card('ask','halo','这里只回放当时的请求。决定键已锁定。可以用评审室里的时间轴前后查看。',job.status==='approval'?diff:sample,room)
+    if(confirm==='cancel')return card('ask','halo','停止会撤销待批操作。要继续核对当前请求，点「返回」。',record,room)
+    if(job.status==='permission')return card('ask','halo',offline?
+      '点「开始演练」只在内存运行。想换场景就点「取消」，回桌边用 ↻ 切换。':
+      '点「允许本轮」才会发给模型，可能计费。只允许查样例、派只读任务和试机。写入还会单独问你。',sample,room)
+    if(job.status==='question')return card('ask','halo',
+      '逐题选择或自己填写，再发回答复。离开台前会保留草稿。这一步不会授权写入。',record,room)
+    if(job.status==='approval')return card('ask','halo',offline?
+      '先看改动。「模拟同意」只改内存。拒绝后仍能查看米卡的回报。':
+      '先核对差异。「允许一次」只批准这次写入。拒绝后本轮不能再写入。',diff,record,room)
+  }
   if(job.status==='permission')return card('ask','halo',job.source==='rehearsal'?'先到投影台确认演练。这里不会调用模型。':'米卡在等你确认发送范围。跟我去中央台。',hall)
   if(job.status==='approval')return card('ask','halo','米卡想'+(job.gate?.kind==='Write'?'写入':'修改')+' signal.js。到台前看看差异，再决定。',['halo','核对改动'])
   if(job.status==='question')return card('ask','halo','米卡有个问题，需要你来选。',['halo','去回答'])
-  if(job.status==='stopping')return card('wait','home','已发出停止请求，等会话退出。',hall)
-  if(more)return card('help','home','我来带路。到设备旁再按 H，我会告诉你它在做什么。',desk,['halo','看工位'],['rack','调线路'],['forge','看装配线'],room)
+  if(job.status==='stopping')return card('wait','home','已发出停止请求，等会话退出。',place==='halo'?record:hall)
+  if(more==='crew')return card('crew','home','工位灯亮起表示接到了任务。设备也会响应其他伙伴的操作。',
+    ...seats.filter(s=>s.shot!==place).map(s=>[s.shot,s.label+' · '+s.duty]),help)
+  if(more)return card('help','home','想看哪里？我带你去。到各处都能按 H 问我。',
+    ...[desk,['halo','看分工'],['rack','声音与线路'],['forge','看装配线'],['screen','看接收机'],crew,room].filter(a=>a[0]!==place))
   if(manual){
-    const focus=explainPlace(job,place)
+    const focus=explainPlace(job,place,{mode,confirm})
     if(focus)return focus
   }
   const test=job.project?.test
@@ -75,11 +113,11 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
     const running=job.children.filter(c=>c.status==='running')
     const seat=stationFor(running.find(c=>c.role)?.role)
     const current=job.calls.findLast(c=>c.status==='running'&&c.kind!=='Agent')
-    const what=current?((stationFor(current.actor)?.label||(current.actor==='Mica'?'米卡':'子任务'))+'正在'+(labels[current.kind]||'操作')+'。'):''
+    const what=current?(who(current.actor)+'正在'+(labels[current.kind]||'操作')+'。'):''
     const failed=job.children.findLast(c=>c.status==='failed')
     if(failed&&!current&&!running.length)return card('trouble','home',(stationFor(failed.role)?.label||'一个子任务')+'没能完成，米卡这轮还在进行。',record,hall)
     if(slow&&!manual)return card('slow','home','还没收到新回报。可以去看记录，或到投影台停止本轮。',record,hall)
-    if(seat)return card('work',manual?seat.shot:'home',what+'米卡派出的子任务有 '+running.length+' 个在工作。',[seat.shot,'去找'+seat.label],['halo','看分工'],record)
+    if(seat)return card('work',manual?seat.shot:'home',what+'米卡派出的子任务有 '+running.length+' 个在工作。',[seat.shot,'去找'+seat.label],['halo','看分工'],record,crew)
     if(test&&!test.ok&&!current)return card('work','run',firstMiss(test)+'米卡这轮还没结束。',tests,record,hall)
     return card('work','home',what||(running.length?'另有 '+running.length+' 个子任务在线。':'在等米卡回报。想停止本轮，去投影台。'),['halo','查看进度'],record,help)
   }

@@ -4,10 +4,11 @@ import {guidance,pointAt} from './directions.js'
 export {guidance} from './directions.js'
 
 const logo='<svg class="eye" aria-hidden="true" viewBox="0 0 34 24"><path d="M1 3h4v2h4V3h5V1h6v2h5v2h4V3h4v7h-4v7h-3v4h-5v2h-8v-2H8v-4H5v-7H1z" fill="#f3d9a8"/><path d="M12 5h10v2h4v10h-4v3H12v-3H8V7h4z" fill="#172533"/><path d="M14 7h6v2h2v6h-2v2h-6v-2h-2V9h2z" fill="currentColor"/><path d="M15 9h4v5h-4z" fill="#fffadc"/></svg>'
-const lenses=new Set(['record','tests','results','sample'])
+const lenses=new Set(['record','tests','results','sample','diff'])
 const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite',...lenses])
 const navTarget={compose:'desk'}
-export function guide(stage,pip,{navigate,sound,quiet}){
+const explainOnArrival=new Set(['archive','forge','run','edit','rover','kite','screen','rack'])
+export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
   const box=document.createElement('aside')
   const keys=document.createElement('nav')
   keys.id='pip-keys'
@@ -37,14 +38,15 @@ export function guide(stage,pip,{navigate,sound,quiet}){
   const copy=box.querySelector('p'),footer=box.querySelector('footer'),tag=box.querySelector('small')
   let job,lost=false,manual=false,more=false,hidden=false,armed=false,last='',when=0,era=0,clock=0
   let card,route,place='room',once=true,quietMode=false,approach,showAt=0
+  let mode='',confirm='',menuTarget='home'
   let lastEvent=0,slow=false,nudged=false,failedUntil=0,spotlight,visited=false,arrived,focus
   const stationary=()=>place==='room'&&!document.body.classList.contains('reading')
   try{quietMode=localStorage.getItem('paw.guide')==='quiet'}catch{}
   const position=new Vector3()
   function refresh(){
     if(job?.kind!=='code')return
-    const next=guidance(job,{lost,manual,more,place,slow})
-    const source=job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
+    const next=guidance(job,{lost,manual:manual||!!arrived?.explain&&arrived.target===place,more,place,slow,mode,confirm})
+    const source=job.replay?'回放 · '+job.replay:job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
     const key=[next.kind,next.text,source,manual,more,quietMode,...next.actions.flat()].join('/')
     card=next
     if(key===last)return
@@ -53,7 +55,7 @@ export function guide(stage,pip,{navigate,sound,quiet}){
     copy.textContent=next.text
     tag.textContent=source+'　/　H'
     footer.replaceChildren()
-    const actions=more&&next.kind==='help'?[...next.actions,['quiet',quietMode?'恢复常规提示':'只提醒要事']]:next.actions
+    const actions=next.kind==='help'?[...next.actions,['quiet',quietMode?'恢复常规提示':'只提醒要事']]:next.actions
     for(const [key,text] of actions){
       const b=document.createElement('button')
       b.type='button';b.dataset.guide=key;b.textContent=text
@@ -98,23 +100,32 @@ export function guide(stage,pip,{navigate,sound,quiet}){
   function prompt(force=true){
     if(!card)return false
     manual=force;hidden=!force;more=false
+    if(!force)box.hidden=true
     route=arrived=spotlight=null
     if(force){
       once=false
+      menuTarget=pip.flight.target
       sound.event('guide');quiet()
       showAt=when=clock
     }
     refresh()
     return true
   }
+  function toggleQuiet(){
+    quietMode=!quietMode
+    try{localStorage.setItem('paw.guide',quietMode?'quiet':'normal')}catch{}
+    refresh()
+    return quietMode
+  }
   function onAction(key){
     if(key==='hide'){prompt(false);return}
-    if(key==='more'||key==='quiet'){
-      if(key==='quiet'){
-        quietMode=!quietMode
-        try{localStorage.setItem('paw.guide',quietMode?'quiet':'normal')}catch{}
-      }
-      manual=more=true
+    if(key==='more'||key==='crew'||key==='quiet'){
+      if(key==='quiet'?card?.kind!=='help':!card?.actions.some(a=>a[0]===key))return
+      if(!more)menuTarget=pip.flight.target
+      if(key==='quiet'){toggleQuiet();onPreference?.()}
+      boxX=-1
+      arrived=route=spotlight=null
+      manual=true;hidden=false;more=key==='crew'?'crew':true
       showAt=clock
       refresh()
       return
@@ -126,8 +137,9 @@ export function guide(stage,pip,{navigate,sound,quiet}){
     sound.event('guide')
     // Expose an escort, never an approval. A fresh gate supersedes the
     // pending journey. Any deliberate camera input cancels this automatic leg.
-    if(needsDecision(job)||key==='room'||lenses.has(key)||place===key||lost){
-      navigate(key);return
+    if(needsDecision(job)||key==='room'||lenses.has(key)||place===(navTarget[key]||key)||lost){
+      arrived=spotlight=null
+      navigate(key);refresh();return
     }
     navigate('room')
     route={key,target:navTarget[key]||key,era,until:clock+2.55,earliest:clock+.77}
@@ -137,12 +149,13 @@ export function guide(stage,pip,{navigate,sound,quiet}){
   function view(name){
     route=null
     place=name
+    boxX=-1
     focus=null;tip.hidden=true
     keys.dataset.place=name
     if(manual)manual=more=false
     if(name!=='room'){once=false;spotlight=null}
     if(arrived&&arrived.target!==name)arrived=null
-    if(name==='halo'&&needsDecision(job??{}))hidden=false
+    if(needsDecision(job??{}))hidden=false
     refresh()
   }
   function hover(key,x,y){
@@ -171,7 +184,9 @@ export function guide(stage,pip,{navigate,sound,quiet}){
     }
     if(once&&clock>=showAt+9.2&&!box.matches(':hover,:focus-within'))once=false
     if(spotlight&&clock>spotlight.until)spotlight=null
-    if(arrived&&clock>arrived.until)arrived=null
+    if(arrived&&clock>arrived.until&&(box.hidden||!box.matches(':hover,:focus-within'))){
+      arrived=null;refresh()
+    }
     const reached=place==='halo'&&decision&&!manual
     const urgent=decision||lost
     const duration=card.kind==='hello'?9.2:card.kind==='rest'?5:13
@@ -179,51 +194,71 @@ export function guide(stage,pip,{navigate,sound,quiet}){
     const remind=job.status==='idle'?once&&notice&&!quietMode:
       active(job)?stationary()&&!quietMode&&(card.kind==='slow'&&clock-lastEvent<27||card.kind==='trouble'&&clock<failedUntil):
       job.status!=='stopping'&&notice&&(!quietMode||job.status==='failed'||job.status==='complete')
-    const showing=!hidden&&!reached&&!route&&place!=='escort'&&(manual||urgent&&clock>=showAt||remind)
-    const destination=lost?'home':decision?'halo':route?.target||
-      arrived?.target||spotlight?.target||((showing||once&&!quietMode&&job.status==='idle')?card.target:'home')
+    const guided=!!arrived?.explain&&place===arrived.target
+    const showing=(!hidden||guided)&&!reached&&!route&&place!=='escort'&&(manual||guided||urgent&&clock>=showAt||remind)
+    const departing=!hidden&&clock<showAt&&['failed','complete'].includes(job.status)
+    const destination=lost?'home':decision?'halo':manual&&(more||place==='room')?menuTarget:route?.target||
+      arrived?.target||spotlight?.target||((showing||departing||once&&!quietMode&&job.status==='idle')?card.target:'home')
     s.guide={target:destination,waiting:decision,snap:!!approach,kind:card.kind}
     approach=false
     if(route){
       if(route.era!==era||lost)route=null
       else if((clock>route.earliest&&pip.flight.settled&&pip.flight.target===route.target&&ready)||clock>route.until){
         const {key,target}=route;route=null
-        arrived={target,until:clock+3.4}
+        const explain=explainOnArrival.has(target)&&!quietMode
+        arrived={target,explain,until:clock+(explain?7.2:3.4)}
         navigate(key)
       }
     }
-    if(showing&&!armed&&ready){
+    // Let Pip make the cross-room flight in view before anchoring a speech
+    // bubble. Otherwise a parked pointer may "catch" it halfway across.
+    // Close-ups keep an immediate fixed edge cue, including during a flight.
+    const airborne=place==='room'&&!manual&&!lost&&destination!=='home'&&
+      (pip.flight.target!==destination||!pip.flight.settled)&&clock<showAt+3
+    if(showing&&!armed&&ready&&!airborne){
       armed=true
       if(!urgent&&!manual&&!['hello','rest'].includes(card.kind))sound.event('guide')
     }
-    box.hidden=!showing||!ready||document.body.classList.contains('reading')
+    box.hidden=!showing||!ready||airborne||document.body.classList.contains('reading')
     point(ready)
     const target=pip.flight.target
     if(document.body.dataset.pip!==target)document.body.dataset.pip=target
     if(document.body.dataset.pipFlight!==String(!pip.flight.settled))document.body.dataset.pipFlight=String(!pip.flight.settled)
   }
   let boxX=-1,boxY=-1
+  window.addEventListener('resize',()=>{boxX=-1})
+  const lowerCorner=new Set(['run','edit','kite','rover','screen','rack'])
   function draw(){
-    if(box.hidden)return
+    if(box.hidden){boxX=-1;return}
     stage.pip.getWorldPosition(position)
     position.y+=.74
     position.project(stage.camera)
     const anchored=place==='room'&&position.z<1&&position.z>-1&&Math.abs(position.x)<.96&&Math.abs(position.y)<.94
-    const w=box.offsetWidth,h=box.offsetHeight
     const x=(position.x+1)*innerWidth/2,y=(1-position.y)*innerHeight/2
-    const side=anchored&&y>h+23
+    const side=anchored&&y>box.offsetHeight+23
+    if(box.dataset.anchored!==String(side)){
+      box.dataset.anchored=String(side)
+      boxX=-1
+    }
+    const w=box.offsetWidth,h=box.offsetHeight
     const left=side?Math.max(12,Math.min(innerWidth-w-12,x-w*(position.x>.15?.76:.33))):innerWidth-w-18
-    const top=side?y-h-14:18
+    const top=side?y-h-14:lowerCorner.has(place)?innerHeight-h-18:18
     // Keep targets still while the eye is bobbing, or the cursor enters a
     // button. The tail can track Pip independently of the button hit area.
-    if(!box.matches(':hover')&&(Math.abs(boxX-left)>9||Math.abs(boxY-top)>10)||boxX<0){
+    if((!side||!box.matches(':hover'))&&(Math.abs(boxX-left)>9||Math.abs(boxY-top)>10)||boxX<0){
       boxX=Math.round(Math.max(8,left));boxY=Math.round(top)
     }
-    box.dataset.anchored=String(side)
     box.style.setProperty('--pin',clamp(Math.round(x-boxX),16,w-16)+'px')
     box.style.transform='translate3d('+boxX+'px,'+boxY+'px,0)'
   }
-  return {update,view,tick,draw,prompt,hover,
+  return {update,view,tick,draw,prompt,hover,toggleQuiet,
+    context(nextMode,nextConfirm){
+      if(mode!==nextMode||confirm!==nextConfirm){
+        mode=nextMode;confirm=nextConfirm
+        refresh()
+      }
+    },
+    focus(){keys.querySelector('[data-go=pip]').focus({preventScroll:true})},
     get talking(){return !box.hidden},get manual(){return manual},
     get touring(){return !!route||!!arrived||manual||once&&!quietMode&&clock<showAt+9.2&&!!card},
     lost(v){if(v===lost)return;lost=v;manual=more=hidden=false;route=arrived=spotlight=null;showAt=clock;refresh()},

@@ -49,9 +49,13 @@ export function workshop({open,backend='archive',push=()=>{},models=[],defaultMo
   }
   function progress(token,delta={}){
     if(owner!==token||token.signal.aborted)return
-    if(delta.status)token.phase=delta.status
+    // An adapter reports observations, never a turn identity, approval or
+    // terminal verdict. Those belong to the controller alone.
+    const observed={}
+    for(const key of ['children','calls','project','observedModel'])if(Object.hasOwn(delta,key))observed[key]=delta[key]
+    if(['planning','working','merging'].includes(delta.status))token.phase=delta.status
     const gate=queue[0]?.gate??null
-    change({...delta,elapsedMs:Math.max(0,now()-token.started),gate,queued:queue.length,
+    change({...observed,elapsedMs:Math.max(0,now()-token.started),gate,queued:queue.length,
       status:gate?(isQuestion(gate)?'question':'approval'):token.phase})
   }
   function ask(token,info){
@@ -65,6 +69,7 @@ export function workshop({open,backend='archive',push=()=>{},models=[],defaultMo
     if(owner!==token||closed)return
     const cancelled=token.signal.aborted
     const unhandled=queue.length>0
+    const unfinished=[...state.calls,...state.children].some(item=>['running','pending','requested'].includes(item.status))
     owner=null
     for(const item of queue.splice(0))item.resolve({allow:false})
     const files=inspect()
@@ -72,10 +77,11 @@ export function workshop({open,backend='archive',push=()=>{},models=[],defaultMo
     const mismatch=result?.hash&&(result.hash!==files?.files.find(f=>f.name==='signal.js')?.hash||result.hash!==files?.test?.hash)
     const invalid=files?.error||(mismatch?'文件与试机版本不一致，请检查当前副本。':
       !files?.test?.ok&&changed&&!error&&!cancelled?'当前文件没有通过本地验证，请看试机记录。':'')
-    const reason=cancelled?'已停止。已完成的修改保留在隔离副本中。':unhandled?'还有未处理的请求，会话已终止。':
-      error?.safeMessage||(error?'本轮未完成。请检查 Claude Code 连接和模型。':'')||invalid||result?.reason||''
+    const reason=cancelled?'已停止。'+(files?.error?'无法核对副本，请检查文件。':changed?'本轮已完成的修改保留在'+(state.source==='rehearsal'?'演练':'隔离')+'副本中。':'本轮文件没有变化。'):unhandled?'还有未处理的请求，会话已终止。':
+      error?.safeMessage||(error?'本轮未完成。请检查 Claude Code 连接和模型。':'')||
+      (unfinished?'仍有操作没有收到结束凭据。':'')||invalid||result?.reason||''
     const status=cancelled?'cancelled':reason?'failed':'complete'
-    const summary=cancelled||unhandled||mismatch||files?.error?'':result?.summary||''
+    const summary=cancelled||unhandled||unfinished||mismatch||files?.error?'':result?.summary||''
     const history=state.history.concat({turn:state.turn,brief:state.brief,status,summary:summary||reason,
       calls:state.calls.length,changed:!!changed,test:files?.test?.ok??null}).slice(-8)
     change({status,reason,history,project:files,open:!!project?.resumable&&!mismatch&&!files?.error,elapsedMs:Math.max(0,now()-token.started),

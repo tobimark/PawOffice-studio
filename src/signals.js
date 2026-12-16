@@ -19,6 +19,7 @@ const machines=new Map([
   ['Read','Wisp'],['Glob','Wisp'],['Grep','Wisp'],
   ['Edit','Relay'],['Write','Relay'],['Bash','Skiff'],['Test','Skiff']
 ])
+export const deviceFor=kind=>machines.get(kind)
 const soundFor=new Map([
   ['Read','read'],['Glob','find'],['Grep','find'],['Edit','edit'],['Write','print'],
   ['Bash','shell'],['Test','test'],['Agent','send']

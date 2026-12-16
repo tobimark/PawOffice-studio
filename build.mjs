@@ -2,18 +2,32 @@ import {page,models,file,hash} from './src/page.mjs'
 import {mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {seats} from './src/roles.js'
 import {shells} from './src/shells.js'
-mkdirSync(file('evidence/'),{recursive:true})
+import assert from 'node:assert/strict'
+
+// Enumerate source roots explicitly. The sample copies, recordings, caches,
+// native transcripts, dependencies and the two generated files are never inputs.
+const read=path=>readFileSync(file('../'+path))
+const paths=['package.json','package-lock.json','build.mjs','LICENSES.md','Start-Workshop.cmd','Review-Workshop.cmd']
+function include(folder,recursive){
+  for(const entry of readdirSync(file('../'+folder+'/'),{withFileTypes:true})){
+    if(entry.name.startsWith('.')||entry.name==='__pycache__')continue
+    const path=folder+'/'+entry.name
+    if(entry.isDirectory()&&recursive)include(path,true)
+    if(entry.isFile()&&/\.(?:js|mjs|css|html|json|txt|md|glb|blend|py)$/.test(entry.name))paths.push(path)
+  }
+}
+include('src',false)
+for(const folder of ['src/assets','src/engine','src/tools','tools'])include(folder,true)
+const files=Object.fromEntries(paths.sort().map(p=>[p,hash(read(p))]))
+for(const [name,path] of Object.entries(models)){
+  assert(files['src/'+path+'.glb'],name)
+  assert(name==='Aerial'||files['src/'+path+'.blend'],name)
+}
 const html=await page(true)
-writeFileSync('Workshop.html',html)
-const files={}
-for(const root of ['assets','tools','engine','.']){
- for(const n of readdirSync(file(root+'/'),{recursive:root!=='.',withFileTypes:true})){
- if(!n.isFile()||n.name.endsWith('.blend1')||n.name.endsWith('.pyc'))continue
- const k=(root==='.'?'':root+'/')+n.name
- if(root==='tools'&&n.name.endsWith('.glb'))continue
- files['src/'+k]=hash(readFileSync(file(k)))
- }}
-for(const n of ['Pip','Mica','Rover']){const k='tools/palette/'+n+'.glb';files['src/'+k]=hash(readFileSync(file(k)))}
-writeFileSync('catalog.json',JSON.stringify({models,seats,shells,release:hash(html),files},null,2)+String.fromCharCode(10))
-console.log(Object.keys(models).length,'runtime assets')
+const version=JSON.parse(read('package.json')).version
+const catalog={version,stage:'P1',models,seats,shells,release:hash(html),files}
+mkdirSync(file('evidence/'),{recursive:true})
+writeFileSync(file('../Workshop.html'),html)
+writeFileSync(file('../catalog.json'),JSON.stringify(catalog,null,2)+'\n')
+console.log(Object.keys(models).length,'runtime assets ·',paths.length,'source files ·',catalog.release.slice(0,12))
 

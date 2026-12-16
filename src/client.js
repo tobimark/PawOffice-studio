@@ -9,8 +9,8 @@ import {codeDesk,codeHalo,reader,requests,readAnswers} from './terminal.js'
 import {currentChild} from './signals.js'
 
 const examples=['雾港七号台。设计两帧潮青色脉动心形灯，中心明暗交替。','金色的末班车穿过雾港，车灯一盏接一盏点亮。','让玫瑰红的星星在夜空中闪动。']
-const old=LEGACY||OFFLINE&&['#lamp','#line'].includes(location.hash)
 const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
+const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
 const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:1,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
 let pages,inflight,replyDraft
@@ -54,6 +54,7 @@ function reset(){
 function render(){
   if(!state)return
   ui.shell=room.body.index
+  ui.quiet=room.helper.quiet
   const put=(node,html)=>{
     if(node.stored!==html||msg||node.dataset.obscured){
       const request=state.gate?.id
@@ -79,7 +80,7 @@ function render(){
   put(desk,where==='body'?bodyView(ui):(code()?codeDesk:deskView)(state,ui,where==='desk'))
   put(rack,rackView(state,ui,where==='rack'))
   put(halo,(code()?codeHalo:haloView)(state,ui,where==='halo'))
-  if(code())arm(halo.querySelector('main[data-request]'))
+  if(code()&&!review?.playback)arm(halo.querySelector('main[data-request]'))
   if(rack.querySelector('.choices'))listModels(rack,state,ui)
   preview=halo.querySelector('canvas')?.getContext('2d')
   if(preview)lampDisplay(preview,state.design,performance.now()/1000)
@@ -97,8 +98,11 @@ function render(){
     if(disconnected||pending)for(const btn of node.querySelectorAll('button:not(:disabled)')){
       btn.dataset.wait='';btn.disabled=true
     }
+    if(review?.playback)for(const btn of node.querySelectorAll('[data-op=approve],[data-op=discard],[data-op=cancel],[data-op=yes],[data-op=start],[data-op=new],[data-op=configure],.questions input')){
+      btn.dataset.wait='';btn.disabled=true
+    }
   }
-  if(code())pages.update(state)
+  if(code()){room.helper.context(ui.mode,ui.confirm);pages.update(state,disconnected)}
   Object.assign(document.body.dataset,{shot:where,status:state.status,path:state.config.backend,source:state.source??'legacy',seq:state.seq,shell:ui.shell})
 }
 function aim(name,keep=false){
@@ -107,7 +111,7 @@ function aim(name,keep=false){
   if(!keep)reset()
   if(where==='body'&&name!=='body')room.body.inspect(ui.inspect=false)
   const speed=review?.locked?0:where==='room'||name==='room'?1.21:1.04
-  if(where!==name)room.aim(name,speed)
+  if(where!==name||review?.locked)room.aim(name,speed)
   else if(name==='room')room.aim(name,.7)
   where=name
   render()
@@ -223,7 +227,7 @@ async function send(action){
   if(turn!==inflight)return
   inflight=null
   pending=false
-  if(reason&&body.seq===state.seq)return error(reason)
+  if(reason&&(body.seq===state.seq||body.request&&body.request===state.gate?.id))return error(reason)
   render()
 }
 function op(key){
@@ -296,6 +300,7 @@ function op(key){
   else if(key==='cal')ui.mode='cal'
   else if(key==='pixel')ui.pixel=room.pixel()
   else if(key==='mute')ui.audio=room.audio()
+  else if(code()&&key==='quiet')room.helper.toggleQuiet()
   else if(key==='bars'){room.cycle();return aim('screen')}
   else if(busy(state))return
   else if(key==='host'||key==='model'){
@@ -352,12 +357,12 @@ function pick(key){
   }
   if(key==='screen'&&where==='screen')return room.cycle()
   const target={room:'room',read:'archive',archive:'archive',edit:'edit',run:'run',screen:'screen',sky:'sky',desk:'desk',rack:'rack',halo:'halo',kite:'kite',rover:'rover',forge:'forge'}[key]
-  if(target&&where!==target)aim(target)
+  if(target&&(where!==target||target==='room'))aim(target)
   else if(!target&&where!=='room')aim('room')
 }
 async function start(){
-  room=await createRoom({pack:PACK,onPick:pick,review})
-  pages=reader(()=>{render()})
+  room=await createRoom({pack:PACK,onPick:pick,review,onPreference:render})
+  pages=reader(()=>{render()},aim)
   ;({desk,rack,halo}=room.glass)
   for(const node of [desk,rack,halo]){
     node.addEventListener('click',e=>{
@@ -378,15 +383,26 @@ async function start(){
   setInterval(()=>{if(preview&&!document.hidden)lampDisplay(preview,state.design,performance.now()/1000)},100)
   window.addEventListener('keydown',e=>{
     if(e.isComposing||e.repeat||!state||pages.visible||e.target.closest('#lab'))return
+    if(code()&&where==='room'&&e.key==='Tab'&&!e.shiftKey&&e.target.matches('body,#view')){
+      e.preventDefault()
+      return room.helper.focus()
+    }
     if(e.key==='Escape'){
       if(room.helper.manual)return room.helper.prompt(false)
       if(ui.confirm)return op('no')
       if(ui.mode!=='main'||ui.ledger||ui.detail!=null||msg)return op('main')
       return aim('room')
     }
+    if(where==='desk'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&desk.querySelector('[data-op=start]:enabled')){
+      e.preventDefault()
+      return op('start')
+    }
     if(e.target.matches('textarea,input')){
-      if(e.target.id==='brief'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey))op('start')
-      return
+      if(code()&&e.target.id==='brief'&&e.target.readOnly&&e.key==='Enter'&&!e.altKey&&desk.querySelector('[data-op=start]:enabled')){
+        e.preventDefault()
+        op('start')
+      }
+      if(!e.target.readOnly)return
     }
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(code()&&(e.code==='KeyH'||e.key==='?')){
@@ -412,15 +428,28 @@ async function start(){
     if(e.code==='KeyM'){ui.audio=room.audio(true);render()}
   })
   if(OFFLINE){
-    local=old?rehearsal(next=>apply(next)):workshop({push:next=>apply(next),clock:review?.clock})
+    local=old?rehearsal(next=>apply(next)):workshop({push:next=>{if(!review?.playback)apply(next)},clock:review?.clock,now:review?.now})
     apply(local.snapshot(),true)
     review?.connect({room,aim,op,apply,ui,exercises,snapshot:()=>local.snapshot(),dispatch:body=>local.dispatch(body)})
   }
   else{
     const stream=new EventSource('/events')
-    stream.addEventListener('restore',e=>apply(JSON.parse(e.data),true))
+    const loading=document.getElementById('load')
+    const line=document.getElementById('bootStep')
+    line.textContent='同步工作室'
+    stream.addEventListener('restore',e=>{
+      apply(JSON.parse(e.data),true)
+      loading.hidden=true
+    })
     stream.onmessage=e=>apply(JSON.parse(e.data))
-    stream.onerror=()=>{unlockRequest();disconnected=true;room.helper.lost(true);render()}
+    stream.onerror=()=>{
+      if(!state){
+        line.textContent=stream.readyState===EventSource.CLOSED?'未接通 · 请重新启动工坊':'线路中断 · 正在重连'
+        return
+      }
+      unlockRequest();disconnected=true;room.helper.lost(true);render()
+    }
+    return
   }
   document.getElementById('load').hidden=true
 }

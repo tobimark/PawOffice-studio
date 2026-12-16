@@ -23,14 +23,25 @@ export function quietRoom(){
   const diff=changes()
   let ac,out,air,fx,mode=1,hidden=false,last=-1,lastTool=-1,lastIssue=-1,notice='',lock=-1
   const setLevel=()=>{
-    if(!ac)return
+    if(!out)return
     out.gain.setTargetAtTime(hidden||!mode?0:.32,ac.currentTime,.055)
     air.gain.setTargetAtTime(mode===2?.036:0,ac.currentTime,.34)
+  }
+  // Opening the OS device can take hundreds of milliseconds. Do it while
+  // the shaders compile, leaving audio disconnected until an actual gesture.
+  function prepare(){
+    if(ac||!globalThis.AudioContext)return
+    try{
+      ac=new AudioContext()
+      if(ac.state==='running'&&ac.suspend)ac.suspend().catch(()=>{})
+    }catch{ac=null}
   }
   function unlock(){
     if(!mode)return
     if(!ac){
-      ac=new AudioContext()
+      try{ac=new AudioContext()}catch{return}
+    }
+    if(!out){
       out=ac.createGain()
       out.gain.value=0
       out.connect(ac.destination)
@@ -67,7 +78,7 @@ export function quietRoom(){
     osc.start(t);osc.stop(t+duration)
   }
   function event(k){
-    if(!ac||!mode||hidden)return
+    if(!out||!mode||hidden)return
     const now=ac.currentTime
     if(['ask','error','success'].includes(k)){
       if(notice===k&&now<lock-.42)return
@@ -105,7 +116,7 @@ export function quietRoom(){
     const cue=diff(job,restore)?.cue
     if(cue&&['planning','working','merging'].includes(job.status))event(cue)
   }
-  return {unlock,event,update,pause(v){hidden=v;setLevel()},
+  return {prepare,unlock,event,update,pause(v){hidden=v;setLevel()},
     cycle(){mode=(mode+1)%3;unlock();setLevel();event('switch');return mode},
     mute(){mode=mode?0:1;unlock();setLevel();return mode}}
 }

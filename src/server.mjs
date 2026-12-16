@@ -37,10 +37,10 @@ export function project(dir){
 }
 
 export async function listen({dir=file('.local/'),open=openClaude,port=0,observe=()=>{},html,backend='claude',
-  legacy=false,fixture,models,lab=false}={}){
-  if(lab&&backend!=='archive')throw Error('评审模式只能使用离线演练。')
+  legacy=false,fixture,models,lab=false,take}={}){
+  if(lab&&(backend!=='archive'||legacy||fixture))throw Error('评审模式只能使用离线演练。')
   const offline=!legacy&&backend==='archive'
-  html??=await page(offline,{legacy,lab})
+  html??=await page(offline,{legacy,lab,take})
   const peers=new Set()
   const push=state=>{
     observe(state)
@@ -96,9 +96,10 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   server.listen(port,'127.0.0.1')
   await once(server,'listening')
   origin='http://127.0.0.1:'+server.address().port
-  return {origin,close(){
+  const disconnect=()=>{for(const peer of peers)peer.end()}
+  return {origin,disconnect,close(){
     studio.close()
-    for(const peer of peers)peer.end()
+    disconnect()
     server.close()
     server.closeAllConnections()
   }}
@@ -107,7 +108,8 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const lab=process.argv.includes('--lab')
   const offline=lab||process.argv.includes('--rehearse')
-  const app=await listen({backend:offline?'archive':'claude',lab})
+  const take=lab&&process.argv.includes('--recorded')?(await import('../tools/rehearsals.mjs')).harbourTake():undefined
+  const app=await listen({backend:offline?'archive':'claude',lab,take})
   console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 隔离工程')+' · '+app.origin+'   Ctrl+C 停止')
   if(process.platform==='win32'&&process.argv.includes('--open')){
     const {spawn}=await import('node:child_process')

@@ -13,7 +13,8 @@ const dir=pathToFileURL(mkdtempSync(fileURLToPath(root)+'test-')+'/')
 const events=[],errors=[],opens=[]
 const dest=live?dir:file('evidence/')
 mkdirSync(dest,{recursive:true})
-const app=await listen({dir,legacy:true,open(options){
+const pick=live?'bailian-token-plan/deepseek-v4.1-flash-1214[1m]':'local-test/flash-07'
+const app=await listen({dir,legacy:true,models:live?undefined:{defaultModel:'local-test/base',models:[pick,'local-test/base']},open(options){
   if(!live)throw Error('Local test cannot call Claude')
   opens.push(options.model)
   return openClaude(options)
@@ -46,7 +47,6 @@ try{
   await p.mouse.click(729,667)
   await p.waitForSelector('#filter')
   await snap('models',350)
-  const pick='bailian-token-plan/deepseek-v4.1-flash-1214[1m]'
   await p.locator('#filter').fill(pick)
   await p.locator('.choices button').first().click()
   await p.mouse.click(980,670)

@@ -13,4 +13,8 @@
 
 沿用以上制作来源。当前机体与工位详见 catalog.json，现行甲板为 Gallery。
 
+P1 的信标灯塔、逐拍比对、改动预览、皮普导航图标和工位信号均为本仓库的代码绘制或动画，使用 07 的 GLB。坩埚当前运行机体是 Kiln，墨菲是 Morph，阿卷是 Octo，墨斗是 Nib。24 个运行网格中除 Aerial 外均保留同名 Blender 源文件。`src/tools/palette` 中的三个参考网格只供建模脚本使用。
+
+运行页包含 Zod 4.6.7，构建时从安装包的 LICENSE 原样附上 MIT 声明。Claude Code 由使用者另行安装和配置。离线文件不包含 CLI、服务凭据、原生会话或评审回放。
+
 技术参考采用 Three.js 的[混合显示](https://threejs.org/examples/#css3d_mixed)、[蒙皮与形态键](https://threejs.org/examples/#webgl_animation_skinning_morph)、[运动学](https://threejs.org/examples/#webgl_loader_collada_kinematics)、[环境光与 glTF](https://threejs.org/examples/#webgl_loader_gltf)及[桌面小物](https://threejs.org/examples/#webgl_loader_gltf_compressed)。没有复制其模型。空间气氛参考 William Gibson《神经漫游者》的[出版社试读](https://prhinternationalsales.com/book/?isbn=9780441007462)，未使用书中角色、文本或场景复刻。

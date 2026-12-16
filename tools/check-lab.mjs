@@ -1,0 +1,116 @@
+// No provider or raw events. Shots come from the same Three.js page as the
+// in-game surfaces, with developer controls collapsed.
+import {chromium} from 'playwright'
+import {strict as assert} from 'node:assert'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {listen} from '../src/server.mjs'
+import {file} from '../src/page.mjs'
+import {harbourTake} from './rehearsals.mjs'
+const all=process.argv.includes('--all')
+const dir=file('evidence/p1/lab/')
+mkdirSync(dir,{recursive:true})
+const take=harbourTake()
+const app=await listen({backend:'archive',lab:true,take})
+const browser=await chromium.launch({channel:'chrome',headless:true})
+const page=await browser.newPage({viewport:{width:1280,height:720}})
+const failures=[],requests=[],samples={}
+const read=()=>page.evaluate(()=>PawReview.inspect())
+const wait=ms=>page.waitForTimeout(ms)
+page.on('pageerror',err=>{console.warn(err.message);failures.push(err.message)})
+page.on('request',req=>{if(req.url().startsWith('http'))requests.push(req.url())})
+const step=async n=>{
+  const before=await page.evaluate(n=>{PawReview.step(n);return PawReview.inspect().t},n)
+  await page.waitForFunction(before=>{const s=PawReview.inspect();return s.steps===0&&s.t>before},before)
+}
+const shot=async label=>{
+  samples[label]=await read()
+  console.log(label,samples[label].shot,samples[label].target,samples[label].t.toFixed(2))
+  await page.screenshot({path:fileURLToPath(new URL(label+'.png',dir))})
+}
+try{
+  await page.goto(app.origin+'/#shot=halo&mark=approval&fixed&pause&fold&seed=75')
+  await page.waitForFunction(()=>window.PawReview?.ready&&PawReview.inspect())
+  const start=await read()
+  assert.equal(start.seed,75)
+  assert.equal(start.shot,'halo')
+  assert.equal(start.paused,true)
+  assert.equal(start.track,'repair')
+  const t0=start.t
+  await wait(240)
+  assert.equal((await read()).t,t0)
+  await step(1)
+  assert(Math.abs((await read()).t-t0-1/60)<1e-8)
+  await page.evaluate(()=>{PawReview.pause(false);PawReview.speed(4)})
+  await page.waitForFunction(()=>PawReview.inspect().t>5)
+  await page.evaluate(()=>PawReview.pause())
+  for(const [name,index,fov] of [['A-tight',0,32.6],['B-pair',1,36.8],['C-wide',2,42]]){
+    await page.evaluate(i=>document.querySelectorAll('#lab-angles button')[i].click(),index)
+    await step(2)
+    assert.equal((await read()).fov.toFixed(1),fov.toFixed(1))
+    await shot(name)
+  }
+  await page.evaluate(()=>PawReview.play('question'))
+  await page.evaluate(()=>PawReview.pause(false))
+  await page.waitForFunction(()=>document.body.dataset.status==='working')
+  await page.waitForFunction(()=>PawReview.inspect()?.playhead>=8300)
+  await shot('assigned')
+  await page.waitForFunction(()=>document.body.dataset.status==='question')
+  await page.evaluate(()=>PawReview.pause())
+  assert((await read()).playhead<17000)
+  await page.keyboard.press('1')
+  await step(1)
+  await page.evaluate(()=>PawReview.jump('failed'))
+  await step(2)
+  assert.equal(await page.locator('body').getAttribute('data-status'),'failed')
+  await page.evaluate(()=>PawReview.jump('complete'))
+  await step(2)
+  assert.equal(await page.locator('body').getAttribute('data-status'),'complete')
+  await page.evaluate(()=>{PawReview.camera('screen');PawReview.pause(false);PawReview.speed(2)})
+  await page.waitForFunction(()=>document.querySelector('#kinescope')?.dataset.mode==='beacon')
+  await wait(900)
+  await shot('beacon')
+  if(all){
+    await page.evaluate(()=>{PawReview.play('repair',0,true);PawReview.speed(4)})
+    for(const id of ['desk','archive','run','edit','forge','kite','rover','rack','screen','report','halo']){
+      await page.evaluate(id=>{PawReview.camera('room');PawReview.guide(id)},id)
+      await page.waitForFunction(id=>{const s=PawReview.inspect();return s.target===id&&s.landed},id)
+      await shot('wide-'+id)
+      await page.evaluate(id=>PawReview.camera(id==='report'?'desk':id),id)
+      await wait(125)
+      await shot('near-'+id)
+    }
+  }
+  await page.evaluate(()=>{PawReview.play('repair',0,true);PawReview.guide('');PawReview.perform('Rover','walk')})
+  await wait(300)
+  assert.equal((await read()).shot,'rover')
+  await page.evaluate(()=>{PawReview.camera('halo');PawReview.play('take','approval',true);PawReview.fold()})
+  await page.locator('#lab summary').click()
+  await wait(870)
+  await page.waitForSelector('#halo.near [data-op=approve]')
+  assert.match(await page.locator('#lab-mode').innerText(),/实测回放/)
+  assert.match(await page.locator('#halo .top').innerText(),/回放 · 实测/)
+  assert(await page.locator('#halo [data-op=approve]').isDisabled())
+  await shot('recorded')
+  await page.evaluate(()=>{PawReview.fold();PawReview.play('take',30000,true)})
+  await wait(400)
+  assert.equal(await page.locator('#halo .seat.running').count(),2)
+  await shot('real-pair')
+  await page.evaluate(()=>PawReview.play('take','question',true))
+  assert(await page.locator('#halo :is(input[type=radio],input[type=checkbox])').first().isDisabled())
+  await page.evaluate(()=>PawReview.play('take','complete',true))
+  assert.match(await page.locator('#halo .title').innerText(),/验证通过/)
+  await page.locator('#halo [data-op=results]').click()
+  assert.match(await page.locator('#reader footer').innerText(),/回放 · 实测/)
+  await page.keyboard.press('Escape')
+  await page.evaluate(()=>PawReview.fold())
+  await page.locator('#lab-interact').click()
+  await page.waitForFunction(()=>!document.body.hasAttribute('data-playback')&&document.body.dataset.status==='idle')
+  assert.deepEqual(failures,[])
+  assert(requests.every(h=>new URL(h).pathname==='/'))
+  console.log('Offline lab OK',await page.evaluate(()=>PawReview.meter()))
+}finally{
+  writeFileSync(new URL('checks.json',dir),JSON.stringify({failures,requests,samples},null,2))
+  await browser.close()
+  app.close()
+}

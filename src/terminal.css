@@ -124,6 +124,8 @@ body[data-shot=room] #pip-keys [data-go=home]{display:none}
 #reader .pulses i.bright{background:#75edd4;color:#082330;border-color:#defef3}
 #reader .pulses i.dim{background:#378377}
 #reader .pulses i.off{color:#ffad85}
+#reader .pulses i.miss{background:#622d32;color:#ffddbd;border-color:#ff9979}
+#reader footer button{margin-left:auto;color:var(--gold);font:600 16px "Microsoft YaHei UI",sans-serif;white-space:nowrap}
 #reader .pulses i:nth-child(8){box-shadow:inset -3px 0 #ffc074}
 #reader .report{margin:12px 0;padding:8px 15px;border-left:2px solid var(--gold)}
 #reader .report b,#reader li b{color:var(--white)}

@@ -89,7 +89,11 @@ export function rackView(s,ui,close){
   const top='<strong>LINK / 09</strong>　会话线路'+gap+b('cal','校准')
   const base=b('back','‹ 全景')
   const pane=(body,buttons)=>section(top,body,base+gap+buttons)
-  if(mode==='cal')return pane(title('监视器校准')+b('pixel','像素倍率　'+(ui.pixel===1?'原画':ui.pixel+'×'),'row')+b('mute','声场　'+audio[ui.audio],'row')+b('bars','左墙信号　待机 / 彩条 / 节目','row'),b('main','返回线路'))
+  if(mode==='cal')return pane(title('监视器校准')+
+    b('pixel','像素倍率　'+(ui.pixel===1?'原画':ui.pixel+'×'),'row')+
+    b('mute','声场　'+audio[ui.audio],'row')+
+    (s.kind==='code'?b('quiet','皮普　'+(ui.quiet?'只提醒要事':'常规提示')+'　/　H 随时呼叫','row'):'')+
+    b('bars','左墙信号　待机 / 彩条 / 节目','row'),b('main','返回线路'))
   if(mode==='model'&&!local)return pane('<div class="keyrow"><b>选择模型</b><input type="search" aria-label="搜索模型" placeholder="检索型号" id="filter"></div><div class="choices"></div>',b('main','返回')+b('prev','◀')+'<span id="count"></span>'+b('next','▶'))
   if(OFFLINE&&mode==='host')return pane(title('本地演练')+hint('离线页只在内存中运行。启动本机服务可连接 Claude Code。'),b('main','返回'))
   if(mode==='host')return pane(title('选择线路')+b('claude','<b>01</b><span>Claude Code · 主会话</span>','row')+b('archive','<b>02</b><span>本地演练 · 无费用</span>','row')+hint('当前只接通一个在线后端。演练以本地规则模拟分工。'),b('main','返回'))

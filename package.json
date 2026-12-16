@@ -1,7 +1,7 @@
 {
   "name": "pawoffice-studio",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "engines": {
     "node": "^22.18.0 || >=24"
@@ -9,10 +9,20 @@
   "scripts": {
     "start": "node src/server.mjs",
     "dev": "node src/server.mjs --rehearse",
+    "lab": "node src/server.mjs --lab",
+    "lab:recorded": "node src/server.mjs --lab --recorded",
     "build": "node build.mjs",
     "test": "node --test src/*.test.mjs src/*-test.mjs",
     "test:browser": "node src/check.mjs --idle && node src/check.mjs --short",
-    "verify": "npm run build && npm test && npm run test:browser",
+    "verify": "npm run build && npm test && npm run test:browser && npm run test:session && npm run test:p1 && node tools/catalog-check.mjs",
+    "test:p1": "node tools/check-http.mjs && node tools/check-room.mjs && node tools/check-lab.mjs && node tools/play.mjs && npm run test:pip",
+    "test:pip": "node tools/pip-tour.mjs",
+    "test:cli": "node tools/cli-lab/probe.mjs && node tools/turn-check.mjs --resume && node tools/turn-check.mjs --write && node tools/turn-check.mjs --deny && node tools/turn-check.mjs --cancel && node tools/play.mjs --fixture",
+    "measure": "node tools/measure-p1.mjs",
+    "measure:soak": "node tools/measure-p1.mjs --soak",
+    "measure:native": "node tools/measure-p1.mjs --native",
+    "film": "node tools/play.mjs --film --full",
+    "film:pip": "node tools/pip-tour.mjs --film",
     "test:session": "node src/walk.mjs"
   },
   "dependencies": {

@@ -12,20 +12,29 @@ import {localModels} from '../src/host.mjs'
 import {seed,fixed} from '../src/beacon.js'
 import {signalFixture} from './cli-lab/signal.mjs'
 import {recorder} from './capture.mjs'
+import {recording} from './rehearsals.mjs'
+import {stationFor} from '../src/roles.js'
 
 const option=k=>process.argv.includes('--'+k)
-const live=option('live'),fixture=option('fixture')
+const live=option('live'),fixture=option('fixture'),consult=live&&option('consult')
+const vanilla=live&&option('default')
+if(vanilla&&consult)throw Error('Choose a single prompt.')
 if(live&&fixture)throw Error('Choose a single mode.')
 const source=live?'claude':fixture?'fixture':'rehearsal'
-const target=file('evidence/p1/'+source+'/')
+const target=file('evidence/p1/'+source+(consult?'-team':vanilla?'-default':'')+'/')
 mkdirSync(target,{recursive:true})
 const dest=name=>fileURLToPath(new URL(name,target))
 const model=live?localModels().defaultModel:'claude-sonnet-4-6'
 if(live&&!/^auto\/deepseek-v4\.1-flash(?:\[1m\])?$/i.test(model))throw Error('Live test expects the approved default model.')
-const states=[]
+const states=[],timeline=[]
+let epoch
 const stub=fixture?await signalFixture({ask:true,testTool:true,delayMs:570}):null
 const dir=file('../.cache/paid/browser/')
-const app=fixture||live?await listen({dir,models:{models:[model],defaultModel:model},observe:s=>states.push(s),
+const app=fixture||live?await listen({dir,models:{models:[model],defaultModel:model},observe:s=>{
+  states.push(s)
+  epoch??=performance.now()
+  timeline.push({at:performance.now()-epoch,state:s})
+},
   fixture:fixture?()=>codeProject({root:stub.lab.cwd,model,env:stub.env,bin:stub.bin}):undefined}):null
 const url=app?.origin||file('../Workshop.html').href
 const view=option('full')?{width:1920,height:1080}:{width:1440,height:810}
@@ -33,6 +42,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true})
 const page=await browser.newPage({viewport:view,offline:!app})
 const errors=[],pictures=[]
 const film=option('film')?await recorder(page,dest('PawOffice-'+source+'.mp4')):null
+const startTime=performance.now()
 let success=false
 const linger=ms=>film?wait(ms):null
 const wait=ms=>page.waitForTimeout(ms)
@@ -41,7 +51,7 @@ const shot=async(name,ms=0)=>{
   await wait(ms)
   await page.screenshot({path:dest(name+'.png')})
   const state=await page.evaluate(()=>({...document.body.dataset}))
-  pictures.push({name,state})
+  pictures.push({name,state,atMs:Math.round(performance.now()-startTime)})
   console.log(name,state.status,state.shot,state.pip,state.pipFlight)
 }
 const choose=(sel,timeout=13000)=>page.locator(sel).first().waitFor({state:'visible',timeout})
@@ -49,6 +59,10 @@ const hit=action=>page.locator('.near [data-op="'+action+'"]').first().click()
 const guide=action=>page.locator('#pip-guide [data-guide="'+action+'"]').click()
 const see=where=>choose('#'+where+'.near')
 const expectStatus=status=>choose('body[data-status='+status+']',live?165000:32000)
+async function milestone(status){
+  await page.waitForFunction(status=>[status,'cancelled','failed','complete'].includes(document.body.dataset.status),status,{timeout:live?170000:32000})
+  assert.equal(await page.locator('body').getAttribute('data-status'),status,states.at(-1)?.reason||'Unexpected terminal state')
+}
 const fail=message=>{console.warn(message);errors.push(message)}
 page.on('pageerror',err=>fail(err.stack?.slice(0,480)||err.message))
 page.on('console',msg=>{if(msg.type()==='error')fail(msg.text().slice(0,180))})
@@ -63,37 +77,48 @@ try{
   await shot('02-guide',1480)
   await guide('desk')
   await see('desk')
-  if(live){
-    await page.locator('#brief').fill('雾港信标提前重启。请让一位前台 scout 子代理只读复核规则，主会话也读取 signal.js。只把 tick % 7 改为 tick % cycle.length，然后运行 mcp__harbor__test_signal 并说明原因。')
+  if(live&&!vanilla){
+    await page.locator('#brief').fill(consult?
+      '雾港信标提前重启。请并行派两个前台子任务，scout 只读查 README.md 的规则，reviewer 只读检索 signal.js 的周期。主会话也读文件。修改前调用 AskUserQuestion 问“要修复信标吗？”，选项为“修复并验证”和“只看原因”。获选修复时只把 tick % 7 改为 tick % cycle.length，然后运行 mcp__harbor__test_signal。请用三句话说明原因、改动和验证。':
+      '雾港信标提前重启。请让一位前台 scout 子代理只读复核规则，主会话也读取 signal.js。只把 tick % 7 改为 tick % cycle.length，然后运行 mcp__harbor__test_signal 并说明原因。')
   }
   await shot('03-desk',430)
   await linger(2160)
   await hit('start')
   await shot('04-escort',1170)
   await see('halo')
-  await shot('05-send',620)
+  await shot('05-send',890)
   assert(!states.some(s=>s.calls.length))
   await linger(2070)
   await hit('approve')
-  await expectStatus('working')
+  await milestone('working')
+  if(live&&film)for(let i=0;i<32&&!states.at(-1)?.children.length&&states.at(-1)?.status==='working';i++)await wait(250)
   await shot('06-crew',2470)
-  if(live&&film&&states.at(-1)?.children.some(c=>c.status==='running')){
-    await key('5')
+  const activeSeat=stationFor(states.at(-1)?.children.find(c=>c.status==='running'&&c.role)?.role)
+  if(live&&film&&activeSeat){
+    await key('h')
+    await wait(650)
+    if(await page.locator('#pip-guide [data-guide="'+activeSeat.shot+'"]').isVisible())await guide(activeSeat.shot)
+    else if(await page.locator('#pip-guide[data-kind=work]').isVisible())await key('h')
+    await wait(1730)
     await shot('06-scout',2120)
     await wait(1430)
     await key('1')
     await wait(1480)
   }
-  if(fixture){
-    await expectStatus('question')
+  if(fixture||consult){
+    await milestone('question')
     await shot('07-question',1800)
     await guide('halo')
     await see('halo')
     await shot('08-answer',320)
-    await page.locator('#halo input[value="0"]').check()
+    const option=consult?states.at(-1).gate.questions[0].options.findIndex(o=>o.label==='修复并验证'):0
+    assert(option>=0&&states.at(-1).gate.questions.length===1)
+    await page.locator('#halo input[value="'+option+'"]').check()
+    await linger(1250)
     await hit('approve')
   }
-  await expectStatus('approval')
+  await milestone('approval')
   await shot('09-summon',430)
   await shot('10-wait',2160)
   if(app){
@@ -104,7 +129,7 @@ try{
   }
   await guide('halo')
   await see('halo')
-  await shot('11-edit',500)
+  await shot('11-edit',880)
   await linger(2150)
   await hit('diff')
   await shot('12-diff',430)
@@ -112,7 +137,7 @@ try{
   await key('Escape')
   await page.locator('#reader').waitFor({state:'hidden'})
   await hit('approve')
-  await expectStatus('complete')
+  await milestone('complete')
   await shot('13-done',2560)
   await guide('results')
   await choose('#reader')
@@ -144,9 +169,11 @@ try{
     const s=states.at(-1)
     assert.equal(s.project.files[0].after,fixed)
     assert.equal(s.project.test.hash,s.project.files[0].hash)
-    assert(s.calls.some(c=>c.kind==='Edit'&&c.status==='done'))
+    assert(s.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done'))
+    if(consult)assert(s.children.filter(c=>c.status==='done').length>=2)
     console.log('CLI',s.session,s.usage,s.children.map(c=>[c.role,c.status]))
     const {defaultModel,models,config,...safe}=s
+    writeFileSync(dest('replay.json'),JSON.stringify(recording(timeline,source)))
     writeFileSync(dest('run.json'),JSON.stringify({model,transitions:states.map(s=>[s.seq,s.status,s.gate?.kind]),...safe},null,2))
   }
   assert.deepEqual(errors,[])
@@ -154,6 +181,7 @@ try{
 } catch(e){
   await shot('error')
   console.error((await page.locator('#bootStep').textContent()),states.at(-1)?.reason)
+  console.log(states.at(-1)?.calls?.map(c=>[c.kind,c.status,c.note]),states.at(-1)?.usage)
   throw e
 } finally {
   writeFileSync(dest('pictures.json'),JSON.stringify({source,view,errors,pictures},null,2))

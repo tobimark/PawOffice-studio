@@ -71,17 +71,17 @@ export function assistant({pip},driver){
 // Camera clearance is measured from the real screen cut-outs. Keep the
 // assistant beside a device and look towards it, never sit in front of it.
 export const stops={
-  desk:[-1.82,2.14,9.35,.48],
-  halo:[2.78,1.12,4.65,-.91],
-  screen:[-3.13,2.62,.28,-1.06],
-  rack:[5.68,2.38,.22,.93],
+  desk:[-1.96,2.61,9.35,.48],
+  halo:[2.735,1.12,4.65,-.91],
+  screen:[-2.37,2.48,1.28,-1.06],
+  rack:[5.14,2.54,1.76,.93],
   archive:[-4.18,1.88,1.88,-1.03],
-  forge:[2.5,2.27,1.68,1.27],
-  edit:[-3.85,1.82,5.08,-1.13],
-  run:[4.35,1.71,5.71,1.12],
-  rover:[-3.14,1.69,10.05,-1.03],
-  kite:[3.02,1.72,10.23,1.08],
-  report:[-2.28,2.24,9.28,.63]
+  forge:[1.65,2.16,2.32,1.27],
+  edit:[-4.23,1.83,5.25,-1.13],
+  run:[4.17,1.34,5.93,1.12],
+  rover:[-3.14,1.52,10.22,-1.03],
+  kite:[2.89,1.10,10.18,1.08],
+  report:[-2.28,2.61,9.28,.63]
 }
 const arc=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 export function escort(){
@@ -109,18 +109,21 @@ export function escort(){
       start=t
       from.copy(current)
       const length=from.distanceTo(dest)
-      duration=guide.snap?0:clamp(.65+length*.147,.72,2.43)
+      duration=guide.snap?0:clamp(.73+length*.163,.86,2.7)/(guide.speed||1)
       tangent.copy(vel).multiplyScalar(duration).clampLength(0,Math.min(length*.51,3.8))
       // The centre aisle has an open flight corridor above the projection.
       // Climb for lateral crossings even when the destination is moving.
-      high=Math.max(0,Math.min(2.15,length*.36,4.06-Math.max(from.y,dest.y)))
+      high=Math.max(from.y,dest.y,Math.min(3.82,Math.max(from.y,dest.y)+length*.43))
     }
     const u=duration?clamp((t-start)/duration,0,1):1
-    const f=u*u*(3-2*u),air=sin(PI*u)**2
+    // Bank into horizontal travel after liftoff. Keep an absolute cruise
+    // height even when the moving shoulder target descends before arrival.
+    const f=ease(u,.14,.86),air=sin(PI*u)**2
+    const climb=ease(u,0,.34)*ease(1-u,0,.34)
     settled=u>=1
     last.copy(current)
     current.lerpVectors(from,dest,f).addScaledVector(tangent,u*(1-u)**2)
-    current.y+=high*air
+    current.y=lerp(current.y,high,climb)
     if(dt)vel.copy(current).sub(last).multiplyScalar(1/dt)
     const glance=ease(t%4.77,1.12,1.79)-ease(t%4.77,2.86,3.51)
     const wanted=stop?stop[3]*(.32+.67*glance):restYaw

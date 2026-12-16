@@ -34,13 +34,14 @@ export const models={
   "Kiln": "assets/Kiln",
   "Octo": "assets/Octo"
 }
-export async function page(local=false,{legacy=false,lab=false}={}){
-  if(lab&&!local)throw Error('评审工具只能装载到离线页。')
+export async function page(local=false,{legacy=false,lab=false,take}={}){
+  if(lab&&(!local||legacy))throw Error('评审工具只能装载到离线页。')
   const pack={assets:{},...JSON.parse(read('lighting.json'))}
   for(const [name,path] of Object.entries(models)){
     pack.assets[name]=gzipSync(readFileSync(file(path+'.glb')),{level:9}).toString('base64')
   }
-  const header=read('licenses.txt')+'const PACK='+JSON.stringify(pack)+';'
+  const license=read('../node_modules/zod/LICENSE').trim().replaceAll('\r','')
+  const header=read('licenses.txt')+'\n/*!'+license+'*/\nconst PACK='+JSON.stringify(pack)+';'
   const bundle=await rolldown({input:fileURLToPath(file('client.js')),platform:'browser'})
   let script
   try{
@@ -50,7 +51,13 @@ export async function page(local=false,{legacy=false,lab=false}={}){
   }finally{await bundle.close()}
   const template=read('./engine/index.html')
   const flags='const OFFLINE='+!!local+', LEGACY='+!!legacy+';'
-  const instrumentation=lab?read('lab-bridge.js'):''
+  let instrumentation=''
+  if(lab){
+    const {rehearsals}=await import('../tools/rehearsals.mjs')
+    const tracks=await rehearsals()
+    if(take)tracks.push(take)
+    instrumentation='const LAB_TRACKS='+JSON.stringify(tracks).replaceAll('<','\\u003c')+';\n'+read('lab-bridge.js')
+  }
   return template.replace('/*STYLE*/',()=>read('./engine/style.css')+read('panel.css')+read('terminal.css')+(lab?read('lab.css'):''))
     .replace('/*APP*/',()=>header+'\n'+flags+'\n'+instrumentation+'\n'+script.replaceAll('</script','<\\/script'))
 }

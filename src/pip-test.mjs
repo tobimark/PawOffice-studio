@@ -7,7 +7,9 @@ import {makeWalker} from './engine/walkers.js'
 import {station} from './engine/game.js'
 import {projection} from './engine/projection.js'
 import {walkway} from './walkway.js'
-import {assistant} from './pip.js'
+import {assistant,stops} from './pip.js'
+import {rounds} from './rounds.js'
+import {views} from './views.js'
 
 const loader=new GLTFLoader()
 const load=async path=>(await loader.parseAsync(Uint8Array.from(readFileSync(new URL(path,import.meta.url))).buffer,'')).scene
@@ -35,8 +37,28 @@ async function setup(job=idle){
     if(!dt)partner.tick(s,0)
   }
   step(job,0)
-  return {s,pip,driver,step,greet:()=>partner.greet(s)}
+  return {s,pip,driver,step,greet:()=>partner.greet(s),flight:partner.flight}
 }
+
+test('串门间歇自发鞠躬的首帧有效，呼叫和改道后始终能看到单眼助手',()=>{
+  const pip=new Group(),helper=assistant({pip},{position:{x:.963,z:10.32}})
+  for(const sample of [.99,.67,.33,.13]){
+    const r=rounds({random:()=>sample,say(){},emote(){},quiet(){}})
+    let bow=false
+    for(let i=0;i<60*90;i++){
+      const target=i<2400?'home':i<2560?'report':i<2780?'halo':i<3100?'run':'home'
+      const breaks=r.tick(1/60,target==='home')
+      if(breaks.actions.pip?.name==='bow'&&!breaks.actions.pip.t)bow=true
+      for(const a of Object.values(breaks.actions)){
+        assert(Number.isFinite(a.u)&&Number.isFinite(a.amount),a.name+' @'+i)
+      }
+      helper.tick({t:i/60,lastSpin:-10,guide:{target},breaks},1/60)
+      assert([...pip.position,...pip.quaternion].every(Number.isFinite),'飞行与姿态 @'+i)
+      if(i===2779)assert(pip.position.distanceTo(new Vector3(...stops.halo))<.2)
+    }
+    if(sample===.99)assert(bow)
+  }
+})
 
 test('皮普保留 A1 的镜筒、小翼和翻滚，重复点击不会打断空中的动作',async()=>{
   const {s,pip,step,greet}=await setup()
@@ -90,4 +112,73 @@ test('往返、撤回和恢复时保持跟随，越过米卡和授权屏的视�
   assert(pip.position.x< -3.4&&restored.pip.position.distanceTo(pip.position)<.28)
   travel(idle,460)
   atDesk()
+})
+
+test('皮普在真实米卡步行期间带路、转去工位、临时折返和重新跟随，不会穿过驾驶员',async()=>{
+  const {s,pip,driver,step,flight}=await setup()
+  const before=new Vector3().copy(pip.position)
+  const velocity=new Vector3()
+  const matrix=[['desk',idle,170],['halo',busy,240],['home',busy,245],['archive',busy,145],
+    ['halo',busy,50],['run',busy,26],['halo',busy,190],['report',idle,330],['home',idle,310]]
+  for(const [target,job,count] of matrix){
+    for(let i=0;i<count;i++){
+      s.guide={target,waiting:job===busy}
+      step(job)
+      const {x,y,z}=pip.position,d=driver.position
+      velocity.copy(pip.position).sub(before)
+      assert(velocity.length()<.23,'飞行跳变 '+target+' '+i+' '+velocity.length())
+      assert(y>.72&&y<5.4)
+      if(Math.hypot(x-d.x,z-d.z)<1.17)assert(y>2.65,'飞过米卡过低 '+target+' '+i+' '+[x,y,z,d.x,d.z])
+      before.copy(pip.position)
+    }
+    assert.equal(flight.target,target)
+    if(count>=170)assert(flight.settled,target)
+  }
+})
+test('11 处设备与回报位置中途改道仍连续，三档帧率均能准确降速停靠',async()=>{
+  const {s,pip,step,flight}=await setup()
+  const prev=pip.position.clone()
+  for(const hz of [30,60,120]){
+    for(const [index,[target,spot]] of Object.entries(stops).entries()){
+      s.guide={target,waiting:target==='halo'}
+      for(let i=0;i<3*hz;i++){
+        if(i===13&&index%2)s.guide.target='halo'
+        if(i===24)s.guide.target=target
+        step(idle,1/hz)
+        const speed=pip.position.distanceTo(prev)*hz
+        assert(speed<13.2,target+' 速度 '+speed)
+        if(i>2.95*hz&&flight.settled)assert(speed<.52,'悬停抖动')
+        prev.copy(pip.position)
+      }
+      while(!flight.settled){step(idle,1/hz);prev.copy(pip.position)}
+      assert.equal(flight.target,target)
+      assert(pip.position.distanceTo(new Vector3(...spot))<.17)
+    }
+  }
+})
+test('投影台支援位置不挡住授权文字，两翼和脚在双人镜头范围内',async()=>{
+  const {s,pip,step}=await setup(busy)
+  const a=views.halo
+  const camera=new PerspectiveCamera(a[6],16/9,.01,100)
+  camera.position.fromArray(a)
+  camera.lookAt(...a.slice(3,6))
+  camera.updateMatrixWorld()
+  const p=new Vector3()
+  const part=[]
+  pip.traverse(node=>{if(node.isMesh)part.push(node)})
+  assert(part.length>0)
+  s.guide={target:'halo',waiting:true,snap:true}
+  for(let i=0;i<700;i++){
+    step(busy)
+    s.guide.snap=false
+    if(i%4)continue
+    pip.updateWorldMatrix(true,true)
+    for(const mesh of part){
+      const position=mesh.geometry.attributes.position
+      for(let v=0;v<position.count;v+=13){
+        p.fromBufferAttribute(position,v).applyMatrix4(mesh.matrixWorld).project(camera)
+        assert(p.x>.492&&p.x<.998&&Math.abs(p.y)<.99,mesh.name+' '+p.toArray())
+      }
+    }
+  }
 })

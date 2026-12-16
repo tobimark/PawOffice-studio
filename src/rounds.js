@@ -86,7 +86,9 @@ export function rounds({emote,say,quiet,random=Math.random}){
   let last=-1,want=false,lastSolo='',cycle=0,line=0
   const cursor={},actions={}
   function action(id,name){
-    actions[id]={name,t:0,span:lengths[name]??2.23}
+    // A spontaneous pose may begin after this tick's update loop. It is
+    // sampled immediately by the flight and joint rigs, including frame 0.
+    actions[id]={name,t:0,u:0,amount:0,span:lengths[name]??2.23}
     emote(id,name)
   }
   function stop(){

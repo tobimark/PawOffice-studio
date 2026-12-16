@@ -11,6 +11,7 @@ import {projection,rise} from './engine/projection.js'
 import {crew,crewIds} from './cast.js'
 import {wardrobe} from './shells.js'
 import {framing,shots} from './engine/camera.js'
+import {views} from './views.js'
 import {station} from './engine/game.js'
 import {hotspots} from './engine/controls.js'
 import {quietRoom} from './sound.js'
@@ -22,11 +23,11 @@ import {instrumentsFeed} from './programme.js'
 import {receiver} from './harbour.js'
 import {extensions,extendFloor} from './staff.js'
 import {active,busy,needsDecision,stationFor,seats} from './roles.js'
-import {rounds,idleWait} from './rounds.js'
+import {rounds,idleWait,acts} from './rounds.js'
 import {cabling} from './cabling.js'
 import {freight} from './freight.js'
 
-export async function createRoom({pack,onPick,review}){
+export async function createRoom({pack,onPick,review,onPreference}){
   const canvas=document.getElementById('view')
   async function report(fraction,label){
     document.getElementById('load').style.setProperty('--progress',fraction)
@@ -46,7 +47,7 @@ export async function createRoom({pack,onPick,review}){
   const staff=extensions(stage),body=wardrobe(stage)
   const pip=assistant(stage,actors.roots[0].getObjectByName('Mica'))
   const voice=speech(stage,{...staff.marks,Mica:body.marks,pip:[stage.pip]})
-  const helper=guide(stage,pip,{navigate:onPick,sound,quiet:voice.hush})
+  const helper=guide(stage,pip,{navigate:onPick,sound,quiet:voice.hush,onPreference})
   const bird=stage.resources.Rivet.scene
   bird.scale.setScalar(.32)
   bird.position.set(-5.232,1.23,-.24)
@@ -63,29 +64,13 @@ export async function createRoom({pack,onPick,review}){
   fx.table.color.set(0x43f2fe)
   fx.table.intensity=2.21
   swell.local.visible=false
-  Object.assign(shots,{
-    desk:[-1.277,2.174,12.739,-1.295,1.121,10.176,34.8],
-    escort:[-.37,5.24,15.77,.16,1.31,6.17,34.6],
-    body:[-.24,1.54,14.89,-.133,.613,10.31,34.2],
-    rack:[6.728,2.414,3.187,7.455,2.242,-.71,33.2],
-    room:[-.48,10.72,23.134,-.017,.73,5.63,36.03],
-    halo:[.059,2.935,10.658,.059,1.60,5.20,36.8],
-    rover:[-5.032,2.038,16.031,-4.445,.683,10.74,33.8],
-    duo:[3.48,1.8,14.64,1.237,.729,10.166,33.38],
-    kite:[2.176,2.018,15.635,4.39,.257,10.75,31.9],
-    forge:[4.455,2.4,6.26,5.47,1.039,1.17,37.6],
-    port:[-5.99,2.50,13.98,-7.65,1.14,10.12,39],
-    starboard:[5.99,2.50,13.98,7.65,1.14,10.12,39],
-    edit:[-5.652,4.292,8.666,-5.809,.735,5.163,36.73],
-    archive:[-5.73,2.72,4.56,-7.16,1.623,.054,39.46]
-  })
+  Object.assign(shots,structuredClone(views))
   // The old station stays in idle for the machine clock and physical switches.
   // Only actor poses use the named gesture clips. No rehearsal command or timer
   // can advance a job, invent a check result, or trigger a provider call.
   const s={},pose=Object.create(s)
   const game=station(s,sound.event,(k,d)=>frame.aim(k,d))
   const frame=framing(stage,canvas,s)
-  review?.setup({shots,stops,frame,staff,body,stage,sound})
   game.shot('room',0)
   let job={status:'idle',children:[]},wall=null,since=0,wheel=-1,last=null
   let performing=false,cued=false
@@ -101,6 +86,7 @@ export async function createRoom({pack,onPick,review}){
     radio:[2.74,3.29,7.61,2.55,1.62,1.61,36]
   }
   const friends=rounds({
+    random:review?.random,
     say:(id,line,seconds)=>voice.say(id,line,s.t,seconds),
     quiet:voice.hush,
     emote(id,name){
@@ -111,6 +97,7 @@ export async function createRoom({pack,onPick,review}){
       else staff.emote(id,name)
     }
   })
+  review?.setup({shots,stops,frame,staff,body,stage,sound,acts,perform:friends.manual})
   let reading=0,drawing=false,checking=false,drawAt=0,checkAt=0
   let dispatchAt=-20,dispatchTo,reportAt=-20
   function update(snapshot,restore=false){
@@ -154,7 +141,7 @@ export async function createRoom({pack,onPick,review}){
     s.verdict=s.checked?1:0
     s.version=(s.checked||active(job))&&design?attempt:0
     if(restore){
-      if(!code||first)captain.restore(job)
+      if(!code||first||review?.seeking)captain.restore(job)
       wheel=checking?7.7:-1
       s.lastRead=-10
       return
@@ -238,6 +225,7 @@ export async function createRoom({pack,onPick,review}){
     }
     if(document.body.dataset.visit!==visit)document.body.dataset.visit=visit
     helper.tick(s,frame.settled)
+    if(review&&s.guide)review.adjust(s.guide)
     pose.elapsed=drawing?s.t-drawAt:age
     pose.phase='rest'
     if(status==='planning'&&age<2.22)pose.phase='brief'
@@ -306,7 +294,7 @@ export async function createRoom({pack,onPick,review}){
     staff.tick(s,dt)
     jelly.tick(s.t,frame.name==='halo',dt)
     fx.rotor.intensity=frame.name==='rack'?2.55:1.28+.47*s.load
-    fx.table.intensity=(needsDecision(job)||active(job)?3.12:1.13)*(1+.087*Math.sin(s.t*1.8))
+    fx.table.intensity=(needsDecision(job)||active(job)?3.12:1.13)*(1+.087*Math.sin(s.t*1.8))*(review?.light??1)
     fx.table.color.set(needsDecision(job)?0xffac37:status==='failed'?0xff624c:0x42c9fc)
     frame.tick(dt)
     stage.obj('EntryRail').visible=!['kite','rover','body','duo','port','starboard','pair','journey'].includes(frame.name)
@@ -321,7 +309,7 @@ export async function createRoom({pack,onPick,review}){
       stage.focus.value-=.44
       stage.lens.weight.value=1.6
     }
-    frame.orbit.enabled=!['desk','rack','halo','body'].includes(frame.name)
+    frame.orbit.enabled=!review?.locked&&!['desk','rack','halo','body'].includes(frame.name)
   }
   function draw(){
     // Commit the instrument and receiver frames before WebGL samples the
@@ -337,7 +325,9 @@ export async function createRoom({pack,onPick,review}){
   await report(.57,'接通工作台')
   simulate(0)
   renderer.setRenderTarget(stage.rt)
-  await renderer.compileAsync(scene,camera)
+  const compiled=renderer.compileAsync(scene,camera)
+  sound.prepare()
+  await compiled
   await report(.76,'校准玻璃反射')
   draw()
   plant.capture()
