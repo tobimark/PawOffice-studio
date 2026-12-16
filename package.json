@@ -1,0 +1,26 @@
+{
+  "name": "pawoffice-studio",
+  "private": true,
+  "version": "0.7.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node src/server.mjs --rehearse",
+    "build": "node build.mjs",
+    "test": "node --test src/*.test.mjs src/*-test.mjs",
+    "test:browser": "node src/check.mjs --idle && node src/check.mjs --short",
+    "verify": "npm run build && npm test && npm run test:browser",
+    "test:session": "node src/walk.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "zod": "4.6.7",
+    "rolldown": "1.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

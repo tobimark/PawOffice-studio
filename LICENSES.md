@@ -1,0 +1,16 @@
+# 雾港工作室 · 制作来源与许可记录
+
+本目录用于 PawOffice 的本地美术评审。保留用户提供的 Dot 附件和项目既有资产的来源。附件中未见单独的美术再分发许可，软件的 MIT 许可不覆盖这些美术文件。对外发布前需由权利方确认。当前没有上传或对外发布。
+
+| 实际使用 | 源文件、变更与范围 |
+| --- | --- |
+| 资产与光照起点 | Windpost A1 的用户提供素材，经上一版发行页提取 Pip、Aerial、天空、像素处理源和基础灯光系数。没有引入原站厅 Pier。运行时重新布光，替换外景，保留低模飞艇。 |
+| 四位成员 | 米卡、巡线型、夜频、梭蟹 的 GLB 和来源见角色库。保留原始文件。基于既有表演重排视线、步点、手势和解算目标。 |
+| 复用设备 | Workshop 的咖啡桌、杯子、夹心饼干、墙屏及 Rivet 的机械鸟，GLB 沿用上一版资产。六轴运动链保留原关节定义。本地修改版的控制、材质、声音和场景代码见 src。 |
+| 本轮 Blender 文件 | Deck、Bank、Lamps、Workcells、Swell 在本目录中为本项目制作。Belt 基于项目已有传送带，改为制版线、开关和晶片。对应的导出和制作脚本在 assets 和 tools。 |
+| 画面与声音 | 城市、光场、材质、工作台图样、图标和片头图形均由本地模型或代码生成。音乐、环境、角色和设备音色经 Web Audio 合成。没有加入网络音频、外部贴图、字体文件或生成概念图。界面使用系统字体。 |
+| 软件 | Three.js 0.187.0 和 Addons 使用 [Three.js MIT 许可](https://github.com/mrdoob/three.js/blob/r187/LICENSE)。发行页含 three.js authors 与原文件随附的 Arjun Barrett MIT 许可全文。Blender、Playwright、Chrome、Rolldown 和 FFmpeg 作为开发与验证工具，未捆绑其可执行文件。 |
+
+沿用以上制作来源。当前机体与工位详见 catalog.json，现行甲板为 Gallery。
+
+技术参考采用 Three.js 的[混合显示](https://threejs.org/examples/#css3d_mixed)、[蒙皮与形态键](https://threejs.org/examples/#webgl_animation_skinning_morph)、[运动学](https://threejs.org/examples/#webgl_loader_collada_kinematics)、[环境光与 glTF](https://threejs.org/examples/#webgl_loader_gltf)及[桌面小物](https://threejs.org/examples/#webgl_loader_gltf_compressed)。没有复制其模型。空间气氛参考 William Gibson《神经漫游者》的[出版社试读](https://prhinternationalsales.com/book/?isbn=9780441007462)，未使用书中角色、文本或场景复刻。

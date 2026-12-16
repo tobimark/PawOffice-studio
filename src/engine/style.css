@@ -1,0 +1,23 @@
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b141f;color:#ffefd3;user-select:none;touch-action:none}
+body,button{font:600 15px/1.53 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;letter-spacing:.04em}
+:root{--ink:#091522;--pale:#ffe3ab;--gold:#ffbf69;--glint:#ffdf91;--glass:#0b1621ce;--space:clamp(16px,2.4vw,48px)}
+[hidden]{display:none!important}
+#view,#hud,#css3d,#load{position:fixed;inset:0;width:100%;height:100%}
+#view{display:block;cursor:grab;outline:none}
+#view:active{cursor:grabbing}#view.hit{cursor:pointer}
+#css3d,#css3d *{pointer-events:none!important}
+#load{--progress:.09;display:grid;place-items:center;z-index:10;background:radial-gradient(ellipse at 50% 45%,#102939,#08131f 58%,#070d15)}
+#load::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,#0308121e 3px 4px);pointer-events:none}
+.opening{position:relative;width:min(288px,78vw);isolation:isolate;transform:translateY(-8%)}
+#load .echo{width:128%;margin:0 -14% 21px;filter:drop-shadow(0 1px 14px #3bf6ff34)}
+#load .tide{animation:sail 2.85s ease-in-out infinite alternate}
+.nameplate,.bootline{display:flex;align-items:center;gap:13px;justify-content:center}
+#load .nameplate svg{width:29px}
+#load b{font-size:clamp(20px,2.4vw,27px);letter-spacing:.18em}
+.bootline{justify-content:space-between;font-size:12px;letter-spacing:.09em;color:#d9cebb}
+#load small{font:700 12px Consolas,monospace;letter-spacing:.24em;color:#e3bb85;overflow-wrap:anywhere}
+.track{width:100%;height:4px;background:#284354;overflow:hidden;margin:26px 0 11px}
+.track i{display:block;width:100%;height:100%;background:var(--gold);transform-origin:left;transform:scaleX(var(--progress));transition:transform .32s ease-out}
+.track i::after{content:'';display:block;width:44%;height:100%;background:linear-gradient(90deg,transparent,#fff0ac);animation:load 1.05s steps(23) infinite}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(239%)}}
+@keyframes sail{from{transform:translate(1px,-1px)}to{transform:translate(-1px,1px)}}
