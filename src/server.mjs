@@ -7,6 +7,8 @@ import {lstatSync,readFileSync,writeFileSync,mkdirSync,renameSync,unlinkSync} fr
 import {ZodError} from 'zod'
 import {team,artwork} from './team.mjs'
 import {openClaude,localModels} from './host.mjs'
+import {workshop} from './workshop.js'
+import {codeProject} from './claude.mjs'
 import {page,file} from './page.mjs'
 
 // Store data in one private, fixed file. Neither the client nor Claude can
@@ -34,15 +36,20 @@ export function project(dir){
   return {read,save}
 }
 
-export async function listen({dir=file('.local/'),open=openClaude,port=0,observe=()=>{},html,backend='claude'}={}){
-  html??=await page()
+export async function listen({dir=file('.local/'),open=openClaude,port=0,observe=()=>{},html,backend='claude',
+  legacy=false,fixture,models,lab=false}={}){
+  if(lab&&backend!=='archive')throw Error('评审模式只能使用离线演练。')
+  const offline=!legacy&&backend==='archive'
+  html??=await page(offline,{legacy,lab})
   const peers=new Set()
-  const studio=team({
-    open,backend,...localModels(),...project(dir),
-    push(state){
-      observe(state)
-      for(const peer of peers)peer.write('data: '+JSON.stringify(state)+'\n\n')
-    }
+  const push=state=>{
+    observe(state)
+    for(const peer of peers)peer.write('data: '+JSON.stringify(state)+'\n\n')
+  }
+  const list=offline?{}:models??localModels()
+  const studio=legacy?team({open,backend,...list,...project(dir),push}):workshop({
+    backend,...list,push,source:fixture?'fixture':'claude',
+    open:offline?undefined:fixture??(options=>codeProject({...options,root:new URL('samples/',dir)}))
   })
   let origin,trial
   const server=createServer(async(req,res)=>{
@@ -64,7 +71,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
         try{return end(200,await (trial??=page(true)))}
         catch{trial=null;return end(500,'Rehearsal unavailable')}
       }
-      if(req.url==='/events'){
+      if(req.url==='/events'&&!offline){
         res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8'})
         peers.add(res)
         res.on('close',()=>peers.delete(res))
@@ -73,14 +80,14 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
       }
       return end(req.url==='/favicon.ico'?204:404)
     }
-    if(req.method!=='POST'||req.url!=='/command')return end(404)
+    if(offline||req.method!=='POST'||req.url!=='/command')return end(404)
     if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return end(403)
     try{
       const data=[]
       let size=0
       for await(const part of req){
         size+=part.length
-        if(size>2048)return end(413)
+        if(size>(legacy?2048:16384))return end(413)
         data.push(part)
       }
       return end(studio.dispatch(JSON.parse(Buffer.concat(data).toString()))?204:409)
@@ -98,8 +105,10 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  const app=await listen({backend:process.argv.includes('--rehearse')?'archive':'claude'})
-  console.log('潮汐工坊 · 七号台已就绪 · '+app.origin+'   Ctrl+C 停止')
+  const lab=process.argv.includes('--lab')
+  const offline=lab||process.argv.includes('--rehearse')
+  const app=await listen({backend:offline?'archive':'claude',lab})
+  console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 隔离工程')+' · '+app.origin+'   Ctrl+C 停止')
   if(process.platform==='win32'&&process.argv.includes('--open')){
     const {spawn}=await import('node:child_process')
     spawn('explorer.exe',[app.origin],{windowsHide:true,stdio:'ignore'}).on('error',()=>console.warn('请手动打开上方网址。'))

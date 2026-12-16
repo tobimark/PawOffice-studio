@@ -34,7 +34,8 @@ export const models={
   "Kiln": "assets/Kiln",
   "Octo": "assets/Octo"
 }
-export async function page(local=false){
+export async function page(local=false,{legacy=false,lab=false}={}){
+  if(lab&&!local)throw Error('评审工具只能装载到离线页。')
   const pack={assets:{},...JSON.parse(read('lighting.json'))}
   for(const [name,path] of Object.entries(models)){
     pack.assets[name]=gzipSync(readFileSync(file(path+'.glb')),{level:9}).toString('base64')
@@ -48,7 +49,8 @@ export async function page(local=false){
     script=output[0].code
   }finally{await bundle.close()}
   const template=read('./engine/index.html')
-  const data=local?'true':'false'
-  return template.replace('/*STYLE*/',()=>read('./engine/style.css')+read('panel.css'))
-    .replace('/*APP*/',()=>header+'\nconst OFFLINE='+data+';\n'+script.replaceAll('</script','<\\/script'))
+  const flags='const OFFLINE='+!!local+', LEGACY='+!!legacy+';'
+  const instrumentation=lab?read('lab-bridge.js'):''
+  return template.replace('/*STYLE*/',()=>read('./engine/style.css')+read('panel.css')+read('terminal.css')+(lab?read('lab.css'):''))
+    .replace('/*APP*/',()=>header+'\n'+flags+'\n'+instrumentation+'\n'+script.replaceAll('</script','<\\/script'))
 }

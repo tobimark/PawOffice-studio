@@ -1,6 +1,7 @@
 import {MathUtils} from 'three'
 import {L,R,Z,gate,up,down,velocity} from './engine/transport.js'
 import {cartridge,family} from './freight-cases.js'
+import {turnKey,waitingOn} from './signals.js'
 
 const {smoothstep,clamp}=MathUtils
 // Track in conveyor coordinates, including the two vertical lifts. A full
@@ -13,37 +14,72 @@ function travel(path){
 }
 
 export function line(){
-  let batch=null,progress=0,speed=0,seq=-1
+  let batch=null,progress=0,speed=0,seq=-1,code=false,held=false,emergency=false
   const queue=[],cars=[],seen=new Set()
-  function clear(){
+  function clear(rewind){
     cars.length=queue.length=0
-    progress=speed=0
+    speed=0
+    if(rewind)progress=0
     seen.clear()
   }
+  function load(id,kind){
+    // Keep individual sparse requests legible. At peak throughput two
+    // repeated tools can still be seen; further work shares waiting trays.
+    // Merge only at the tail: a later Read cannot overtake an earlier Edit.
+    if(code&&queue.length>=2){
+      const tail=queue.at(-1)
+      if(tail.kind===kind){tail.count++;return}
+      if(queue.length>=4){
+        tail.kind='Batch';tail.count++
+        return
+      }
+    }
+    queue.push({id,kind,count:1})
+  }
   function update(snapshot,restore=false){
-    const key=[snapshot.id,snapshot.turn,snapshot.session].join('/')
+    const key=turnKey(snapshot)
     if(!restore&&snapshot.seq!=null&&seq>=snapshot.seq)return
     seq=snapshot.seq??-1
-    const reset=['cancelled','failed','idle','permission'].includes(snapshot.status)
-    if(restore||reset||batch!==key)clear()
+    code=snapshot.kind==='code'
+    emergency=code&&['stopping','failed','cancelled'].includes(snapshot.status)
+    const reset=!emergency&&['cancelled','failed','idle','permission'].includes(snapshot.status)
+    // Replacing a job clears its cargo, never winds the rollers backwards.
+    if(restore||reset||batch!==key)clear(restore||!code)
     batch=key
-    for(const {id,kind} of snapshot.calls??[]){
+    held=emergency||code&&['approval','question'].includes(snapshot.status)&&
+      !snapshot.calls?.some(c=>c.status==='running'&&!['Agent','AskUserQuestion'].includes(c.kind))&&
+      !snapshot.children?.some(c=>c.status==='running'&&!waitingOn(snapshot,c))
+    // On abort the feeder shuts immediately. Leave the existing carriers
+    // where the mechanical brake catches them, until a fresh turn or restore.
+    if(emergency)queue.length=0
+    for(const {id,kind,status} of snapshot.calls??[]){
       if(!id||seen.has(id))continue
+      // Only dispatch or an observed result is evidence of activity. A
+      // permission prompt, denial or follow-up cannot energize the belt.
+      if(code&&(kind==='AskUserQuestion'||!['running','done'].includes(status)&&!(kind==='Test'&&status==='failed')))continue
       seen.add(id)
-      if(!restore&&!reset)queue.push({id,kind:family(kind)})
+      if(!restore&&!reset&&!emergency)load(id,family(kind))
     }
+    // Retain at least a full turn of IDs, even with windowed replay data.
+    if(code)while(seen.size>Math.max(512,(snapshot.calls?.length??0)*2))seen.delete(seen.values().next().value)
   }
   function step(dt){
-    if(queue.length&&(!cars.length||cars.at(-1).path>=pitch)){
+    if(!held&&queue.length&&(!cars.length||cars.at(-1).path>=pitch)){
       cars.push({...queue.shift(),path:0})
     }
-    const n=cars.length+queue.length
-    if(!n)return
-    const demand=slow+(fast-slow)*smoothstep(n,1,5)
-    const target=Math.min(demand,queue.length===0?Math.sqrt(Math.max(0,1.6*(span-cars.at(-1).path))):fast)
-    speed+=clamp(target-speed,-dt*(target<slow?1.05:.31),dt*.68)
+    if(!cars.length||held&&!speed)return
+    let n=0
+    for(const item of queue)n+=item.count
+    for(const car of cars)n+=car.count
+    const low=code?.64:slow
+    const demand=low+(fast-low)*smoothstep(n,1,5)
+    // v² = 2 a d. A final batch can still request full speed. Give the
+    // stopping curve enough authority even while it exceeds the idle pace.
+    const coast=queue.length?Infinity:Math.sqrt(Math.max(0,1.6*(span-cars.at(-1).path)))
+    const target=held?0:Math.min(demand,coast)
+    speed+=clamp(target-speed,-dt*(held?2.45:coast<=Math.max(demand,speed)?1.05:.31),dt*.68)
     // Keep a finite finishing step to avoid a tail of sub-pixel motion.
-    const ds=Math.max(.018,speed)*dt
+    const ds=(held?speed:Math.max(.018,speed))*dt
     progress+=ds
     for(const item of cars){
       item.path+=ds
@@ -51,13 +87,14 @@ export function line(){
       item.y=down+(up-down)*smoothstep(Math.min(item.path,span-item.path),0,lift)
     }
     if(cars[0]?.path>=span)cars.shift()
-    if(!cars.length&&!queue.length)speed=0
+    if(!cars.length)speed=0
   }
   function tick(dt){
     for(let d=Math.min(dt,.25);d>0;d-=1/90)step(Math.min(d,1/90))
     return speed/fast
   }
-  return {update,tick,cars,get distance(){return progress},get waiting(){return queue.length}}
+  return {update,tick,cars,get distance(){return progress},get waiting(){return queue.length},
+    get held(){return held},get emergency(){return emergency}}
 }
 
 export function freight(stage){
@@ -78,7 +115,7 @@ export function freight(stage){
   const wheels=Array.from({length:5},(_,i)=>node('Hub'+i))
   const decks=[node('Deck0'),node('Deck1')]
   const wings=decks.map((_,i)=>[node('Iris'+i+'0'),node('Iris'+i+'1')])
-  const prototypes=new Map(['Read','Write','Edit','Bash','Grep','Glob','Agent','Other'].map(kind=>[kind,cartridge(kind)]))
+  const prototypes=new Map(['Read','Write','Edit','Bash','Grep','Glob','Agent','Test','Batch','Other'].map(kind=>[kind,cartridge(kind)]))
   const slots=Array.from({length:Math.ceil(span/pitch)},(_,i)=>{
     const pad=pads[i]||pads[0]?.clone()
     if(pad&&!pad.parent)root.add(pad)
@@ -104,7 +141,7 @@ export function freight(stage){
     for(const [i,h] of [outlet,inlet].entries()){
       decks[i].position.y=down+(up-down)*h-.006
       for(const wing of wings[i]){
-        wing.visible=!speed
+        wing.visible=!cars.length
         wing.scale.z=1
       }
     }
@@ -128,13 +165,13 @@ export function freight(stage){
         slot.pad.position.set(item.x,up-.001,Z)
       }
       const distance=Math.abs(item.x-gate)
-      if(distance<.53){
+      if(speed&&distance<.53){
         scan=1-smoothstep(distance,.173,.53)
         kind=item.kind
       }
     }
     if(s){
-      s.belt=d/velocity
+      s.belt=d/velocity;s.carriers=cars.length
       s.power=power;s.motor=!!speed;s.scan=scan
     }
     if(curtain){
@@ -145,8 +182,8 @@ export function freight(stage){
     if(glows.length===3){
       glows[0].material.opacity=power*(.08+.52*scan)
       glows[1].material.opacity=power*(.17+.31*scan)
-      glows[2].material.opacity=speed?.15:.37
-      glows[2].material.color.setHex(speed?0x4effdf:0xff7c19)
+      glows[2].material.opacity=flow.emergency?.53:flow.held?.47+.18*Math.sin(t*4.3):speed?.15:.37
+      glows[2].material.color.setHex(flow.emergency?0xff5124:flow.held?0xffbe47:speed?0x4effdf:0xff7c19)
     }
     lights.Belt_Scanner.emissiveIntensity=power*(.72+3.75*scan)
     lights.Belt_Nav.emissiveIntensity=power*(1.07+.8*scan)

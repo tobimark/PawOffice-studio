@@ -42,7 +42,7 @@ try{
       return connect.call(this,destination,...args)
     }
   })
-  await p.goto(file('../Workshop.html').href,{waitUntil:'domcontentloaded'})
+  await p.goto(file('../Workshop.html').href+'#lamp',{waitUntil:'domcontentloaded'})
   await p.waitForSelector('body[data-status=idle]',{timeout:50000})
   const cdp=await p.context().newCDPSession(p)
   const video=fileURLToPath(new URL('capture.mp4',dir))

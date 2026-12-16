@@ -1,4 +1,4 @@
-import {MathUtils} from 'three'
+import {MathUtils,Vector3} from 'three'
 
 const {damp,lerp,clamp,smoothstep:ease}=MathUtils
 const {sin,cos,PI}=Math
@@ -7,6 +7,7 @@ const {sin,cos,PI}=Math
 // flight path changes. The invisible operator root drives all five costumes.
 export function assistant({pip},driver){
   let lead,progress,attention=0,bank=0
+  const flight=escort()
   function greet(s){
     // Let a roll finish before arming another one.
     if(s.t-s.lastSpin<1.42)return
@@ -62,6 +63,77 @@ export function assistant({pip},driver){
         pip.position.y+=.39*f;pip.rotation.z+=.38*beat
       }
     }
+    if(s.guide)flight.tick(pip,s.guide,t,dt,spin)
   }
-  return {tick,greet}
+  return {tick,greet,get flight(){return flight}}
+}
+
+// Camera clearance is measured from the real screen cut-outs. Keep the
+// assistant beside a device and look towards it, never sit in front of it.
+export const stops={
+  desk:[-1.82,2.14,9.35,.48],
+  halo:[2.78,1.12,4.65,-.91],
+  screen:[-3.13,2.62,.28,-1.06],
+  rack:[5.68,2.38,.22,.93],
+  archive:[-4.18,1.88,1.88,-1.03],
+  forge:[2.5,2.27,1.68,1.27],
+  edit:[-3.85,1.82,5.08,-1.13],
+  run:[4.35,1.71,5.71,1.12],
+  rover:[-3.14,1.69,10.05,-1.03],
+  kite:[3.02,1.72,10.23,1.08],
+  report:[-2.28,2.24,9.28,.63]
+}
+const arc=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
+export function escort(){
+  const current=new Vector3(),from=new Vector3(),dest=new Vector3(),vel=new Vector3(),tangent=new Vector3(),last=new Vector3()
+  let mark='home',start=0,duration=0,yaw=0,tilt=0,started=false,high=0,roll=0
+  let settled=true
+  function tick(pip,guide,t,dt,spin=1){
+    const goal=Object.hasOwn(stops,guide.target)?guide.target:'home'
+    const stop=stops[goal]
+    const base=pip.position
+    const restYaw=pip.rotation.y
+    if(!started){
+      current.copy(base)
+      yaw=restYaw
+      started=true
+    }
+    if(stop){
+      dest.fromArray(stop)
+      dest.x+=.048*sin(1.47*t)
+      dest.y+=.074*sin(2.64*t)+.042*sin(1.06*t)
+      dest.z+=.054*cos(1.3*t)
+    }else dest.copy(base)
+    if(mark!==goal){
+      mark=goal
+      start=t
+      from.copy(current)
+      const length=from.distanceTo(dest)
+      duration=guide.snap?0:clamp(.65+length*.147,.72,2.43)
+      tangent.copy(vel).multiplyScalar(duration).clampLength(0,Math.min(length*.51,3.8))
+      // The centre aisle has an open flight corridor above the projection.
+      // Climb for lateral crossings even when the destination is moving.
+      high=Math.max(0,Math.min(2.15,length*.36,4.06-Math.max(from.y,dest.y)))
+    }
+    const u=duration?clamp((t-start)/duration,0,1):1
+    const f=u*u*(3-2*u),air=sin(PI*u)**2
+    settled=u>=1
+    last.copy(current)
+    current.lerpVectors(from,dest,f).addScaledVector(tangent,u*(1-u)**2)
+    current.y+=high*air
+    if(dt)vel.copy(current).sub(last).multiplyScalar(1/dt)
+    const glance=ease(t%4.77,1.12,1.79)-ease(t%4.77,2.86,3.51)
+    const wanted=stop?stop[3]*(.32+.67*glance):restYaw
+    const bearing=wanted+arc(wanted,Math.atan2(vel.x,vel.z))*air*.74
+    yaw+=arc(yaw,bearing)*(guide.snap?1:1-Math.exp(-7.3*dt))
+    tilt=damp(tilt,clamp(-vel.y*.049,-.34,.29),7.1,dt)
+    roll=damp(roll,clamp(-vel.x*.061,-.39,.39),6.4,dt)
+    const nod=stop&&guide.waiting?sin(PI*clamp((t-start-duration)/.52,0,1))**2:0
+    pip.position.copy(current)
+    pip.rotation.x+=tilt+.24*nod+(stop?.077*glance:0)
+    pip.rotation.y=yaw
+    pip.rotation.z+=roll
+    if(stop)pip.position.y+=.18*sin(PI*spin)
+  }
+  return {tick,get target(){return mark},get settled(){return settled}}
 }

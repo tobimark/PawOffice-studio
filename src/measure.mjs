@@ -31,7 +31,7 @@ try{
   await begin()
   await wait(3000)
   data.blank=await end()
-  await p.goto(html.href,{waitUntil:'domcontentloaded'})
+  await p.goto(html.href+'#lamp',{waitUntil:'domcontentloaded'})
   await p.waitForSelector('body[data-status=idle]',{timeout:50000})
   await wait(2500)
   data.gpu=await p.evaluate(()=>{

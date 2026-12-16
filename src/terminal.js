@@ -1,0 +1,233 @@
+import {clean,gap,b,btn,section,paw,title,hint,back} from './displays.js'
+import {active,busy,names,seats,steps,needsDecision,stationFor} from './roles.js'
+import {exercises} from './practice.js'
+import {currentChild,seatState} from './signals.js'
+import {seed,readme,testSignal} from './beacon.js'
+
+export const requests=[
+  '雾港信标每轮应闪「短、短、长」再熄灭两拍。请让一位子代理找出提前重启的原因，修复 signal.js 并运行测试。',
+  '先别改文件。请检查 README.md 和 signal.js，告诉我从哪一拍开始出错。',
+  '请让两位只读子代理并行检查信标规则和实现。向我提问，确认只要报告还是也要修复，再按答复执行并验证。'
+]
+const source=s=>({claude:'Claude Code',rehearsal:'本地演练',fixture:'模拟模型 · 真 CLI'})[s.source]||'未连接'
+const stage={...steps,requested:'已请求',pending:'待核准',waiting:'等答复',denied:'已拒绝',stopping:'停止中'}
+const stateText=s=>s.status==='stopping'?'正在停止':s.status==='merging'?'等待下一条回报':names[s.status]
+const roundLabel=s=>s.status==='permission'?'待发第 '+(s.turn+1)+' 轮':s.turn&&s.started?'第 '+s.turn+' 轮':'未发送'
+const previous=s=>s.history.filter(h=>!s.started||h.turn<s.turn)
+const person=id=>id==='Mica'?'米卡':stationFor(id)?.label||'远端子任务'
+const scope=s=>s.source==='rehearsal'?'无模型 · 仅在内存演练':s.source==='fixture'?'模型桩 · 隔离文件实测':'隔离样例 · 雾港信标'
+const reply=s=>s.project?.test
+const current=s=>s.calls.findLast(c=>c.status==='running'&&c.kind!=='Agent')||s.calls.at(-1)
+const changed=s=>s.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='done')
+export function outcome(s){
+  if(s.status==='failed')return '本轮未完成'
+  if(s.status==='cancelled')return s.started?'已停止':'本轮未发送'
+  if(s.status!=='complete')return stateText(s)
+  if(!changed(s)&&s.calls.some(c=>['Edit','Write'].includes(c.kind)&&c.status==='denied'))return '已拒绝写入 · 本轮未修改'
+  if(reply(s)?.ok)return changed(s)?'已修改 · 验证通过':'验证通过 · 本轮未修改'
+  return '已收到答复 · 信标未通过'
+}
+function preview(lines,max=4){
+  const delta=lines.filter(l=>l.op!==' ')
+  const excerpt=delta.length>max?[...delta.slice(0,max-1),delta.at(-1)]:delta
+  return '<div class="snippet">'+excerpt.map(l=>'<code class="'+(l.op==='+'?'plus':'minus')+'">'+clean(l.op+' '+l.text)+'</code>').join('')+
+    (delta.length>max?'<small>共 '+delta.length+' 行差异，点「完整差异」逐行核对</small>':'')+'</div>'
+}
+
+export function codeDesk(s,ui,close){
+  const offline=s.source==='rehearsal'
+  if(!close){
+    const text=busy(s)?stateText(s):s.status==='complete'?'查收结果':s.status==='failed'?'调整委托':'写委托　↵'
+    return '<div class="dark terminal">'+paw+'<b>'+text+'</b><small>'+source(s)+'</small></div>'
+  }
+  const header='<strong>07</strong>　米卡 · '+source(s)+gap+b('pip','皮普 H')+b('halo','投影 ↗')+b('rack','线路 ↗')
+  if(busy(s))return section(header,title(stateText(s))+'<div class="brief">'+clean(s.brief)+'</div>'+
+    hint(needsDecision(s)?'请到中央台查看。离开和等待都不会自动同意。':'分工与回报在中央台，按 H 请皮普带路。'),
+    back+gap+b('record','记录')+btn('halo','去投影台'))
+  if(s.status==='complete'&&ui.mode!=='compose'){
+    const t=reply(s)
+    return section(header,title(outcome(s))+'<div class="copy">'+clean(s.summary)+'</div>'+
+      hint('第 '+s.turn+' 轮　·　'+testSummary(t)+'　·　'+(offline?'演练副本':'隔离副本')),
+      back+b('new','新会话')+(t?.actual?.length?b('screen','看信标'):'')+gap+b('compose','继续委托')+btn('results','查看成果'))
+  }
+  const template=exercises[ui.exercise]
+  const tag=offline?b('example',template[1]+' ↻','ink'):b('example','换个示例 ↻','ink')
+  const note=offline?'演练按示例播放，不解析文字。':'只处理雾港信标。写入前会逐次确认。'
+  const info=s.open?'继续第 '+(s.turn+1)+' 轮':s.project?'当前副本':'雾港信标'
+  const form='<div class="keyrow">'+tag+b('sample',info+'　›','tap file-link')+'</div>'+
+    '<textarea id="brief" '+(offline?'readonly ':'')+'spellcheck="false" maxlength="1600" aria-label="给米卡的委托" placeholder="描述你希望我在样例里做什么…">'+clean(ui.draft)+'</textarea>'+
+    hint(note+'　Ctrl + ↵')
+  return section(header,form,back+(s.project||s.status==='failed'?b('new','新会话'):b('body','换机体'))+
+    (s.started?b('results',s.status==='complete'?'上轮成果':'本轮记录'):s.turn?b('record','上轮记录'):offline?b('lamp','旧灯阵'):'')+gap+btn('start','交给米卡 ↵',!!s.project?.error))
+}
+
+function roster(s){
+  return '<div class="grid">'+seats.map((seat,i)=>{
+    const child=currentChild(s,seat.id),status=seatState(s,seat.id)
+    const cap=stage[status]||'待命'
+    const line=child?.description||seat.job
+    return b('seat'+i,'<i>0'+(i+1)+'</i><strong>'+seat.label+'</strong><em>'+cap+'</em><small>'+clean(line)+'</small>', 'seat '+(status??''))
+  }).join('')+'</div>'
+}
+
+export function questionFields(gate){
+  return '<div class="questions">'+gate.questions.map((q,i)=>
+    '<fieldset><legend>'+clean(q.question)+(q.multiSelect?'　· 可多选':'')+
+    '<small role="alert">　请选择一项或填写回答。</small></legend>'+
+    q.options.map((o,j)=>'<label><input type="'+(q.multiSelect?'checkbox':'radio')+'" name="q'+i+'" value="'+j+'"><span>'+clean(o.label)+
+      (o.description?'<small>'+clean(o.description)+'</small>':'')+'</span></label>').join('')+
+    '<input class="other" name="other'+i+'" maxlength="400" aria-label="第'+(i+1)+'题自填回答" placeholder="或自己填写答案"></fieldset>').join('')+'</div>'
+}
+export function readAnswers(node,gate){
+  return gate.questions.map((q,i)=>{
+    const custom=node.querySelector('[name=other'+i+']')?.value.trim()
+    const picked=Array.from(node.querySelectorAll('[name=q'+i+']:checked'),el=>q.options[Number(el.value)].label)
+    return custom?(q.multiSelect?[...picked,custom]:[custom]):picked
+  })
+}
+
+export function codeHalo(s,ui,close){
+  if(!close)return ''
+  const offline=s.source==='rehearsal'
+  const head='<strong>◈　07</strong>　'+source(s)+gap+'<span class="tap">'+(s.id?'米卡　/　'+roundLabel(s):'中央投影台')+'</span>'
+  const pane=(body,ops)=>section(head,body,back+gap+ops)
+  // Keep the decision pair in its own part of the glass, away from
+  // progress/navigation controls that can disappear during a click.
+  const decision=(body,no,yes,ops)=>section(head,body,back+'<span class="gate-pair">'+
+    b('discard',no)+btn('approve',yes)+'</span>'+gap+ops).replace('<main>','<main data-request="'+clean(s.gate.id)+'">')
+  if(ui.confirm){
+    const stop=ui.confirm==='cancel'
+    return pane(title(stop?'停止这轮工作？':ui.confirm==='new'?'新建隔离会话？':'换线路并结束会话？')+
+      hint(stop?'将中断主会话并撤销待批操作。已经发生的操作和费用无法撤回。':'将清空本台的会话显示，下一轮使用新副本。')+
+      hint(offline?'演练数据只保存在内存中。':'已落盘的文件仍在本地隔离目录内。'),b('no','返回')+btn('yes',stop?'停止本轮':'确认'))
+  }
+  if(ui.detail!=null){
+    const seat=seats[ui.detail],child=currentChild(s,seat.id)
+    const status=stage[seatState(s,seat.id)]||'待命'
+    return pane(title(seat.label+'　/　'+seat.job)+hint(child?'米卡 → '+seat.label+'　'+status+'　#'+clean(child.task??child.id):'当前没有分配子任务。')+
+      '<div class="copy">'+clean(child?.description||'设备可以响应米卡的工具调用。亮起工位灯才表示有子任务。')+(child?.note?'<br>'+clean(child.note):'')+'</div>',
+      b('ledger','‹ 分工')+btn('visit','去'+seat.job+' ↗'))
+  }
+  if(ui.ledger||active(s)||s.status==='idle'||s.status==='stopping'){
+    const c=current(s)
+    const line=c?person(c.actor)+'　'+c.kind+' · '+(stage[c.status]??''):'米卡主持 · 皮普带路'
+    const n=s.children.filter(c=>c.status==='running').length
+    const sum=s.status==='idle'?'六个工位':n+' 执行 / '+s.children.length+' 已派'
+    return pane('<div class="keyrow ink"><b class="tap">'+clean(line)+'</b><small>'+sum+'</small></div>'+roster(s),
+      active(s)?b('cancel','停止')+b('record','记录')+btn('back','看现场 ↗'):
+      s.status==='stopping'?b('record','停止中…'):s.status==='idle'?b('visits','跟拍串门　J')+btn('desk','去写委托 ↗'):btn('main','返回'+(needsDecision(s)?'确认':'结果')))
+  }
+  if(s.status==='permission'){
+    const model=s.config.model||s.defaultModel||'本机默认'
+    const copy=offline?'使用脚本模拟工具和子任务。无模型调用，不写文件。':
+      (s.source==='fixture'?'本机桩模拟模型，CLI 只访问隔离样例。':'发送给 '+clean(model)+'，可能计费。')+
+      ' 允许查阅两份样例文件、只读子任务和固定测试。'
+    return decision(title(offline?'开始本地演练？':s.open?'继续上次会话？':'发送这份委托？')+
+      '<div class="brief">'+clean(s.brief)+'</div>'+hint(copy)+
+      hint(offline?s.project?.test?.ok&&s.scenario!=='fault'?'已修复。本轮只复测，点「新会话」可重新体验修复。':'如有模拟改动，会在写入前暂停。':'仅 signal.js 可修改，每次另行确认。未开放终端。'),
+      '取消',offline?'开始演练':'允许本轮',b('sample','看样例'))
+  }
+  if(s.status==='approval'){
+    const gate=s.gate
+    return decision(title((offline?'模拟':'')+(gate.kind==='Write'?'写入':'修改')+'　'+clean(gate.file))+
+      hint('米卡　/　'+gate.kind+'　·　'+(offline?'仅改内存预览':'仅此隔离副本　#'+clean(gate.hash?.slice(0,8))))+
+      preview(gate.preview.lines)+hint(offline?'演练不会写入磁盘。':'同意后由 Claude Code 写入。拒绝后可继续收到答复。'),
+      '拒绝',offline?'模拟同意':'允许一次',b('cancel','停止')+b('diff','完整差异'))
+  }
+  if(s.status==='question'){
+    return decision(questionFields(s.gate),'跳过','发回答复',b('cancel','停止'))
+  }
+  const t=reply(s)
+  const summary=s.reason||s.summary||''
+  const row=title(outcome(s))+'<div class="copy">'+clean(summary)+'</div>'+
+    hint((t?'试机　'+t.passed+' / '+t.total+'　·　':'')+scope(s))
+  return pane(row,b('record','记录')+(t?.actual?.length?b('screen','看信标'):'')+(s.status==='complete'?b('compose','继续委托'):b('desk','调整委托'))+(s.project?btn('results','查看成果'):''))
+}
+
+const beats=test=>'<div class="pulses">'+test.map((v,i)=>'<i class="'+(v===2?'bright':v===1?'dim':v<0?'off':'')+'">'+(v<0?'×':v)+'</i>').join('')+'</div>'
+const testSummary=t=>t?t.passed+' / '+t.total+' 项通过':'尚未测试'
+const safeCode=text=>'<pre>'+clean(text)+'</pre>'
+const tabs={results:'本轮答复',diff:'文件差异',tests:'试机',record:'协作记录',sample:'项目文件'}
+export function readout(s,tab){
+  const f=s.project?.files.find(file=>file.name==='signal.js')
+  const gate=s.status==='approval'?s.gate:null
+  const t=reply(s)
+  if(tab==='sample'){
+    if(s.project?.error)return '<h2>无法检查隔离副本</h2>'+safeCode(s.project.error)+'<p>请回米卡桌边新建会话。</p>'
+    return '<h2>雾港信标　/　signal.js</h2>'+safeCode(f?.after??seed)+
+      '<h3>README.md　·　只读</h3>'+safeCode(readme)+
+      '<p>每轮只在独立样例中工作。试机台解释受限语法，逐拍核验结果。主会话可派遣只读子任务，无法执行任意命令。</p>'
+  }
+  if(tab==='diff'){
+    const file=gate?.preview??f
+    if(!file)return '<h2>当前没有可以核对的文件</h2>'
+    const line=gate?'待你确认 · 尚未应用':'当前副本与初始版本对比'
+    return '<h2>'+line+'</h2><p class="mono">signal.js　'+(gate?.kind??'')+'</p>'+
+      '<pre class="source-code">'+file.lines.map(l=>'<span class="'+(l.op==='+'?'plus':l.op==='-'?'minus':'')+'">'+clean(l.op+' '+l.text)+'</span>').join('\n')+'</pre>'+
+      '<p>'+(file.status==='unchanged'?'和初始版本相同。':gate?'请返回投影台决定是否写入。':'本页显示该副本自创建以来的累计变化。')+'</p>'+
+      (gate?.nextHash?'<small>提议版本　'+clean(gate.nextHash)+'</small>':f?.hash?'<small>现有版本　'+clean(f.hash)+'</small>':'')
+  }
+  if(tab==='tests'){
+    const initial=testSignal(seed)
+    return '<h2>短 · 短 · 长　/　'+testSummary(t)+'</h2>'+
+      '<p>每拍 400 ms　·　亮度 2 为点亮，0 为熄灭　·　两轮共 16 拍</p>'+
+      '<h3>目标节拍</h3>'+beats(initial.expected)+'<h3>初始样例　·　1 / 4</h3>'+beats(initial.actual)+
+      (t?'<h3>当前副本　·　'+(t.ok?'通过':'有错拍')+'</h3>'+beats(t.actual)+safeCode(t.output)+
+      (t.hash?'<small>受测文件 SHA-256　'+clean(t.hash)+'</small>':''):'<p>本轮还未收到当前版本的测试结果。</p>')
+  }
+  if(tab==='record'){
+    return '<h2>米卡　/　'+clean(stateText(s))+'</h2><p>主会话 '+clean(s.session||'暂无')+'　·　'+s.children.length+' 个子任务　·　'+s.calls.length+' 次调用</p>'+
+      (s.children.map(c=>'<div class="report"><b>'+person(c.role)+'　'+stage[c.status]+'</b><small>　#'+clean(c.task||c.id)+'</small><p>'+clean(c.description)+'　'+clean(c.note)+'</p></div>').join('')||'<p>没有观察到原生子任务。皮普是常驻助手。</p>')+
+      '<h3>本轮操作　/　按请求顺序</h3>'+
+      '<ol>'+s.calls.map(c=>'<li><span>'+clean(person(c.actor))+'</span><b>'+clean(c.kind)+'</b><span>'+clean(c.label)+'</span><strong class="'+(c.status==='failed'||c.status==='denied'?'minus':'')+'">'+clean(stage[c.status])+'</strong><small>'+
+        clean(c.origin==='host'?'工坊复验':c.origin==='demo'?'本地演练':'CLI')+'　#'+clean(c.id)+(c.note?'　'+clean(c.note):'')+'</small></li>').join('')+'</ol>'+
+      (previous(s).length?'<h3>此前轮次</h3>'+previous(s).map(h=>'<details><summary>第 '+h.turn+' 轮　'+clean(h.brief)+'</summary>'+safeCode(h.summary)+'</details>').join(''):'')
+  }
+  const cost=s.source==='claude'&&s.usage?.usd!=null?'　·　CLI 会话估算 $'+s.usage.usd.toFixed(4):''
+  return '<h2>'+clean(outcome(s))+'</h2><p>'+clean(scope(s))+'　·　'+testSummary(t)+cost+'</p>'+
+    (s.reason?'<p class="minus">'+clean(s.reason)+'</p>':'')+'<h3>委托</h3>'+safeCode(s.brief)+
+    '<h3>米卡的答复　·　'+source(s)+'</h3>'+safeCode(s.summary||'还没有收到最终答复。')+
+    '<p>文件与测试以实际核对的版本为准。'+(s.source==='rehearsal'?'演练内容只保存在内存中。':'')+'</p>'
+}
+
+// Full-size reading is separate from the diegetic glass. This view has no
+// permission controls and preserves the exact camera on close.
+export function reader(onClose){
+  const el=document.createElement('dialog')
+  el.id='reader'
+  el.setAttribute('aria-label','工作台读片器')
+  el.innerHTML='<header><b></b><small></small><button data-read="close">返回工作室　Esc</button></header>'+
+    '<nav>'+Object.entries(tabs).map(([id,name])=>'<button data-read="'+id+'">'+name+'</button>').join('')+
+    '</nav><article tabindex="0"></article><footer></footer>'
+  document.body.append(el)
+  const main=el.querySelector('article')
+  let tab,job
+  function render(reset){
+    el.querySelector('header b').textContent=source(job)+'　/　雾港信标'
+    el.querySelector('header small').textContent=needsDecision(job)?stateText(job)+' · 返回投影台操作':job.status==='idle'?'项目预览':roundLabel(job)
+    const previous=main.scrollTop
+    for(const node of el.querySelectorAll('nav button'))node.setAttribute('aria-pressed',String(node.dataset.read===tab))
+    const text=readout(job,tab)
+    if(main.innerHTML!==text)main.innerHTML=text
+    main.scrollTop=reset?0:previous
+    el.querySelector('footer').textContent=job.source==='rehearsal'?'演练　/　没有真实模型调用或文件写入':
+      (job.observedModel||job.config.model||job.defaultModel||'本机默认')+'　·　'+
+      (job.project?.id?'隔离副本　'+job.project.id:'发送前预览')
+  }
+  el.addEventListener('click',e=>{
+    const action=e.target.closest('button')?.dataset.read
+    if(action==='close')el.close()
+    else if(action&&Object.hasOwn(tabs,action)){tab=action;render(true)}
+  })
+  el.addEventListener('close',()=>{document.body.classList.remove('reading');onClose()})
+  return {get visible(){return el.open},
+    show(s,key){
+      job=s;tab=key
+      render(true)
+      document.body.classList.add('reading')
+      if(!el.open)el.showModal()
+      main.focus({preventScroll:true})
+    },
+    update(s){if(el.open){job=s;render(false)}}
+  }
+}

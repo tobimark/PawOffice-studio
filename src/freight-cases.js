@@ -12,11 +12,13 @@ const types=new Map([
   ['Grep', [0xf8a82c,0xffdf7c,'GREP']],
   ['Glob', [0xd08b53,0xffd5a5,'GLOB']],
   ['Agent',[0xe35455,0xffc7ba,'AGENT']],
+  ['Test', [0xa1ad40,0xf2ffa1,'TEST']],
+  ['Batch',[0x478697,0xbbf6ff,'BATCH']],
   ['Other',[0x72838a,0xc0e2e8,'TOOL']]
 ])
 export const family=name=>types.has(name)?name:'Other'
 const letters={
-  A:'25755', B:'65656', D:'65556', E:'74647', G:[7,8,11,9,7], H:'55755', I:'72227', L:'44447',
+  A:'25755', B:'65656', C:'74447', D:'65556', E:'74647', G:[7,8,11,9,7], H:'55755', I:'72227', L:'44447',
   N:[9,13,11,9,9], O:'75557', P:'75644', R:[14,9,14,10,9], S:'74717', T:'72222', W:[17,17,21,21,10]
 }
 const matte=new T.MeshStandardMaterial({vertexColors:true,metalness:.27,roughness:.48})
@@ -138,6 +140,27 @@ export function cartridge(kind){
         disc(-led,s*.067,.315,.19,.026,.008,true)
         block(nickel,s*.213,.291,0,.068,.096,.178,.017)
         block(brass,s*.09,.389,-.05,.061,.019,.105)
+      }
+      break
+    case 'Test': // pulse generator and a pair of brass test terminals
+      block(ink,0,.298,0,.479,.106,.363,.022)
+      block(paint,0,.329,.127,.477,.121,.092,.019)
+      block(ink,0,.331,.164,.398,.089,.036,.014)
+      for(const s of [-1,1]){
+        disc(brass,s*.132,.36,-.041,.056,.064)
+        disc(ink,s*.132,.393,-.041,.028,.009)
+        diode(led,s*.123,.305,.185,.091,.012)
+        diode(led,s*.071,.329,.185,.014,.06)
+      }
+      diode(led,0,.355,.185,.142,.012)
+      break
+    case 'Batch': // banked multi-channel reader, never a new tool kind
+      for(let j=-1;j<2;j++){
+        const x=j*.153
+        block(slate,x,.295,0,.128,.097,.369,.021)
+        block(j?nickel:paint,x,.362,-.01,.108,.042,.334,.013)
+        block(ink,x,.386,-.058,.048,.009,.176)
+        diode(led,x,.306,.187,.055,.024)
       }
       break
     default:

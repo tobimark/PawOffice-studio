@@ -18,7 +18,7 @@ try{
   p.on('pageerror',err=>{errors.push(err.message);console.log(String(err.stack).slice(0,800))})
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,720))})
   p.setDefaultTimeout(10800)
-  await p.goto(html.href,{waitUntil:'domcontentloaded'})
+  await p.goto(html.href+'#lamp',{waitUntil:'domcontentloaded'})
   await p.waitForSelector('body[data-status=idle]',{timeout:32000})
   const key=k=>p.keyboard.press(k)
   const hit=async k=>p.locator('.near [data-op="'+k+'"]').first().click()

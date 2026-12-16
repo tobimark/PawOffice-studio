@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {ParametricGeometry} from 'three/addons/geometries/ParametricGeometry.js'
 import {seats,busy,needsDecision} from './roles.js'
+import {seatState} from './signals.js'
 const {cos,sin,PI}=Math,turn=2*PI
 const cold=new T.Color(0x54f7ef),warm=new T.Color(0xffbb60)
 const vertex=`
@@ -129,7 +130,7 @@ export function medusa(stage){
     signal.visible=busy(s)
     hit.visible=!signal.visible
     wanted=needsDecision(s)
-    states=seats.map(seat=>s.children?.find(c=>c.role===seat.id)?.status)
+    states=seats.map(seat=>seatState(s,seat.id))
   }
   function tick(t,focus,dt){
     const c=wanted?warm:cold
@@ -155,7 +156,7 @@ export function medusa(stage){
     for(const [i,f] of fibres.entries()){
       const {tip,positions,bead,pin,span,flash,fibre,bearing}=f
       const state=states[i],working=state==='running',done=state==='done'
-      const col=working?0xffbe52:done?0x7ef4ae:wanted?0xffad39:0x5ee3fa
+      const col=state==='failed'?0xff654b:working?0xffbe52:done?0x7ef4ae:wanted?0xffad39:0x5ee3fa
       pin.material.color.set(col);span.material.color.set(col);flash.material.color.set(col)
       span.material.opacity=working||wanted?.82:done?.65:.27
       flash.material.opacity=working||wanted?.8+.194*sin(5*t-i):.22

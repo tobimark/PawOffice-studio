@@ -7,8 +7,8 @@ export const seats=[
   {id:'Kite',label:'阿卷',duty:'复核',job:'审查台',shot:'kite',line:'我再对一遍委托。'}
 ]
 export const active=s=>['planning','working','merging'].includes(s.status)
-export const needsDecision=s=>['permission','review'].includes(s.status)
-export const busy=s=>active(s)||needsDecision(s)
+export const needsDecision=s=>['permission','review','approval','question'].includes(s.status)
+export const busy=s=>active(s)||needsDecision(s)||s.status==='stopping'
 export const stationFor=id=>seats.find(s=>s.id===id)
-export const names={idle:'待命',permission:'等待授权',planning:'米卡分工中',working:'协作中',merging:'米卡汇总中',review:'等待验收',approved:'已采用',cancelled:'已撤回',failed:'未完成'}
+export const names={idle:'待命',permission:'等待发送',planning:'已提交',working:'工作中',merging:'等待汇总',approval:'等待写入授权',question:'等你补充',stopping:'正在停止',complete:'本轮结束',review:'等待验收',approved:'已采用',cancelled:'已撤回',failed:'未完成'}
 export const steps={running:'执行中',requested:'派出中',done:'完成',failed:'中断',cancelled:'已撤回'}

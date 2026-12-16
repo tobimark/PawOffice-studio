@@ -13,6 +13,7 @@ const name=backend=>backend==='archive'?'本地演练':'Claude Code'
 const back=b('back','‹ 全景')
 const picture='<canvas width="192" height="192" aria-label="灯阵预览"></canvas>'
 const audio=['静音','仅操作提示','轻环境音 + 提示']
+export {clean,gap,b,btn,section,paw,trace,title,hint,back}
 export function bodyView(ui){
   const buttons=shellNames.map((name,i)=>b('shell'+i,name,ui.shell===i?'primary':'')).join('')
   return section('<strong>07</strong>　米卡　/　机体'+gap+b('desk','回主桌 ↗'),
@@ -28,7 +29,7 @@ export function deskView(s,ui,close){
   const text='<div class="keyrow">'+b('team',ui.full?'全组 · 六席 ↻':'双人 · 编辑与复核 ↻','ink')+'<small class="hint tap">'+(archive?'本地灯谱　/　不联网':clean(model.split('/').at(-1)))+'</small></div>'+
     '<textarea id="brief" spellcheck="false" maxlength="120" aria-label="给米卡的委托" placeholder="为 6×6 灯阵写一段动画…">'+clean(ui.draft)+'</textarea>'+
     hint('6 × 6 灯阵　/　2–6 帧　/　到中央投影台确认后开始')
-  return section(head,text,back+b('body','换机体')+gap+(s.open?b('new','新会话'):b('example','换个灵感'))+btn('start','交给米卡 ↵'))
+  return section(head,text,back+b('body','换机体')+(OFFLINE?b('code','信标'):'')+gap+(s.open?b('new','新会话'):b('example','换个灵感'))+btn('start','交给米卡 ↵'))
 }
 function roster(s){
   const rows=seats.map((seat,i)=>{
@@ -92,7 +93,7 @@ export function rackView(s,ui,close){
   if(mode==='model'&&!local)return pane('<div class="keyrow"><b>选择模型</b><input type="search" aria-label="搜索模型" placeholder="检索型号" id="filter"></div><div class="choices"></div>',b('main','返回')+b('prev','◀')+'<span id="count"></span>'+b('next','▶'))
   if(OFFLINE&&mode==='host')return pane(title('本地演练')+hint('离线页只在内存中运行。启动本机服务可连接 Claude Code。'),b('main','返回'))
   if(mode==='host')return pane(title('选择线路')+b('claude','<b>01</b><span>Claude Code · 主会话</span>','row')+b('archive','<b>02</b><span>本地演练 · 无费用</span>','row')+hint('当前只接通一个在线后端。演练以本地规则模拟分工。'),b('main','返回'))
-  const info=locked?'请先结束委托或验收稿件，再修改线路。':dirty?'待接通 · 切换后从新会话开始。':ui.connected?'已接通 · 可以回到主桌开始委托。':s.open?'会话 '+s.session+'　/　'+s.turn+' 轮':'下一次委托将使用此线路。'
+  const info=locked?'请先结束本轮委托，再修改线路。':dirty?'待接通 · 切换后从新会话开始。':ui.connected?'已接通 · 可以回到主桌开始委托。':s.open?'会话 '+s.session+'　/　'+s.turn+' 轮':'下一次委托将使用此线路。'
   const model=p.model||s.defaultModel||'本机默认'
   const body=b('host','<b>后端</b><span>'+name(p.backend)+'</span> ›','row',locked)+b('model','<b>模型</b><span class="tap">'+(local?'本地预设':clean(model))+'</span> ›','row',locked||local)+
     hint(local?'本地模拟　/　不联网':p.model?'已手选型号　/　子代理继承':'随本机默认配置　/　子代理继承')+'<div class="signal"></div>'+hint(info)

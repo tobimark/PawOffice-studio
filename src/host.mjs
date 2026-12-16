@@ -9,7 +9,7 @@ import {createHash,randomUUID} from 'node:crypto'
 export const short=id=>createHash('sha256').update(id).digest('hex').slice(0,12)
 // Only project model identifiers onto the wall. Labels, URLs, environment
 // overrides, diagnostic output and credentials stay out of the application.
-const modelId=id=>typeof id==='string'&&
+export const modelId=id=>typeof id==='string'&&
   /^(?:[a-z0-9][a-z0-9._-]{0,47}\/)?[a-z0-9][a-z0-9._-]{0,79}(?:\[1m\])?$/i.test(id)&&
   !id.includes('..')&&!/(^|\/)(sk-|gh[oprsu]_|xox[bp]-|AIza|AKIA|ASIA)/i.test(id)
 
@@ -162,7 +162,7 @@ export function trace(full,notify){
   }
   return {observe,finish}
 }
-function executable(){
+export function executable(){
   const bin=process.env.PAW_CLAUDE_BIN
   if(bin&&isAbsolute(bin)&&existsSync(bin)&&(process.platform!=='win32'||/\.exe$/i.test(bin)))return bin
   if(process.platform!=='win32')return 'claude'

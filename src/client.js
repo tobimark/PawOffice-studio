@@ -3,10 +3,45 @@ import {bodyView,deskView,rackView,haloView,listModels} from './displays.js'
 import {active,busy,needsDecision,seats,stationFor} from './roles.js'
 import {lampDisplay} from './programme.js'
 import {rehearsal} from './team.mjs'
+import {workshop} from './workshop.js'
+import {exercises} from './practice.js'
+import {codeDesk,codeHalo,reader,requests,readAnswers} from './terminal.js'
+import {currentChild} from './signals.js'
 
 const examples=['雾港七号台。设计两帧潮青色脉动心形灯，中心明暗交替。','金色的末班车穿过雾港，车灯一盏接一盏点亮。','让玫瑰红的星星在夜空中闪动。']
-const ui={draft:examples[0],full:true,mode:'main',ledger:false,detail:null,audio:1,pixel:2,index:0}
+const old=LEGACY||OFFLINE&&['#lamp','#line'].includes(location.hash)
+const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
+const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:1,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
+let pages,inflight,replyDraft
+function unlockRequest(){
+  inflight?.abort()
+  inflight=null
+  pending=false
+}
+// A projection may change between pointerdown and click. Require a fresh,
+// settled panel, not just whatever gate happens to exist on click.
+function arm(node){
+  if(!node||node.dataset.arming||node.dataset.ready)return
+  node.dataset.arming='true'
+  const keys=node.querySelectorAll('.gate-pair button')
+  for(const key of keys)key.disabled=true
+  let since
+  function check(time){
+    // CSS3DRenderer attaches the whole projection to the document only
+    // when it is visible. Its current panel is already a child of halo.
+    if(!halo.contains(node))return
+    if(!room.settled||!halo.classList.contains('near')||disconnected||pending||pages.visible)since=undefined
+    else since??=time
+    if(since==null||time-since<550)return requestAnimationFrame(check)
+    if(state.gate?.id!==node.dataset.request)return
+    node.dataset.ready='true'
+    for(const key of keys)key.disabled=false
+  }
+  requestAnimationFrame(check)
+}
+const book=new Set(['record','diff','sample','tests','results'])
+const code=()=>state?.kind==='code'
 let firstView=location.hash.slice(1)
 let inspectBelt=false,trialId=null
 function reset(){
@@ -19,31 +54,59 @@ function reset(){
 function render(){
   if(!state)return
   ui.shell=room.body.index
-  desk.innerHTML=where==='body'?bodyView(ui):deskView(state,ui,where==='desk')
-  rack.innerHTML=rackView(state,ui,where==='rack')
-  halo.innerHTML=haloView(state,ui,where==='halo')
+  const put=(node,html)=>{
+    if(node.stored!==html||msg||node.dataset.obscured){
+      const request=state.gate?.id
+      if(node===halo&&request&&node.querySelector('.questions')&&node.firstElementChild?.dataset.request===request){
+        replyDraft={request,fields:[...node.querySelectorAll('input')].map(e=>e.type==='text'?e.value:e.checked),
+          scroll:node.querySelector('.questions').scrollTop}
+      }
+      node.stored=html;node.innerHTML=html
+      if(node===halo&&request&&replyDraft?.request===request&&node.querySelector('.questions')){
+        node.querySelectorAll('input').forEach((e,i)=>{
+          if(e.type==='text')e.value=replyDraft.fields[i]
+          else e.checked=replyDraft.fields[i]
+        })
+        node.querySelector('.questions').scrollTop=replyDraft.scroll
+      }
+      delete node.dataset.obscured
+    }
+    for(const button of node.querySelectorAll('[data-wait]')){
+      button.disabled=false
+      delete button.dataset.wait
+    }
+  }
+  put(desk,where==='body'?bodyView(ui):(code()?codeDesk:deskView)(state,ui,where==='desk'))
+  put(rack,rackView(state,ui,where==='rack'))
+  put(halo,(code()?codeHalo:haloView)(state,ui,where==='halo'))
+  if(code())arm(halo.querySelector('main[data-request]'))
   if(rack.querySelector('.choices'))listModels(rack,state,ui)
   preview=halo.querySelector('canvas')?.getContext('2d')
   if(preview)lampDisplay(preview,state.design,performance.now()/1000)
   for(const node of [desk,rack,halo]){
-    if(disconnected||msg){
+    node.toggleAttribute('data-lost',disconnected)
+    if(msg){
       const area=node.querySelector('.content')
       if(area){
-        area.textContent=disconnected?'连接中断，正在重连…':msg
+        node.dataset.obscured='yes'
+        area.textContent=msg
         const actions=node.querySelector('.controls')
         actions.innerHTML='<button data-op="main">返回</button>'
       }
     }
-    if(disconnected||pending)for(const btn of node.querySelectorAll('button'))btn.disabled=true
+    if(disconnected||pending)for(const btn of node.querySelectorAll('button:not(:disabled)')){
+      btn.dataset.wait='';btn.disabled=true
+    }
   }
-  Object.assign(document.body.dataset,{shot:where,status:state.status,path:state.config.backend,seq:state.seq,shell:ui.shell})
+  if(code())pages.update(state)
+  Object.assign(document.body.dataset,{shot:where,status:state.status,path:state.config.backend,source:state.source??'legacy',seq:state.seq,shell:ui.shell})
 }
 function aim(name,keep=false){
   if(!state)return
   clearTimeout(follow)
   if(!keep)reset()
   if(where==='body'&&name!=='body')room.body.inspect(ui.inspect=false)
-  const speed=where==='room'||name==='room'?1.21:1.04
+  const speed=review?.locked?0:where==='room'||name==='room'?1.21:1.04
   if(where!==name)room.aim(name,speed)
   else if(name==='room')room.aim(name,.7)
   where=name
@@ -52,10 +115,30 @@ function aim(name,keep=false){
 function apply(next,restore=false){
   if(!restore&&state&&next.seq<=state.seq)return
   const old=state
+  if(restore)unlockRequest()
   state=next
   disconnected=false
+  room.helper.lost(false)
   const change=old?.status!==next.status
-  if(restore||!old||next.id!==old.id||next.status==='idle'||change&&!(active(old)&&active(next)))reset()
+  const newIdentity=!old||next.id!==old.id||next.config.backend!==old.config.backend
+  const gateChanged=next.gate?.id!==old?.gate?.id
+  if(gateChanged)replyDraft=null
+  if(newIdentity||gateChanged||!restore&&next.status==='idle'||change&&!(active(old)&&active(next)))reset()
+  if(code()&&(!old||next.config.backend!==old.config.backend||next.status==='idle'&&old.status!=='idle')){
+    example=ui.exercise=0
+    ui.draft=next.source==='rehearsal'?exercises[0][2]:requests[0]
+  }
+  if(code()&&next.status==='complete'&&change){
+    ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:''
+  }
+  if(code()&&newIdentity&&next.scenario){
+    ui.exercise=Math.max(0,exercises.findIndex(e=>e[0]===next.scenario))
+    ui.draft=exercises[ui.exercise][2]
+  }
+  if(code()&&next.status==='failed'&&next.source==='rehearsal'&&(newIdentity||change)){
+    ui.exercise=0;ui.draft=exercises[0][2]
+  }
+  if(code()&&restore&&newIdentity&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
   if(!restore&&state.status==='idle'&&where==='rack')ui.connected=true
   if(!restore&&next.status==='approved'&&next.id!==trialId)ui.draft=''
   room.update(state,restore)
@@ -70,6 +153,17 @@ function apply(next,restore=false){
     }
   }
   if(where==='body'&&busy(state))return aim('halo')
+  if(code()){
+    if(!review&&!restore&&change&&state.status==='permission'&&where==='desk'){
+      // Only a deliberate hand-off at the desk starts a short escort.
+      // Subsequent permission requests never steal the current camera.
+      aim('escort')
+      follow=setTimeout(()=>{if(where==='escort'&&state.status==='permission')aim('halo')},1950)
+      return
+    }
+    if(!review&&!restore&&change&&where==='halo'&&needsDecision(old??{})&&active(state))return aim('room')
+    return render()
+  }
   if(!restore&&change){
     if(state.status==='permission'&&inspectBelt)trialId=state.id
     if(state.status==='permission'&&['desk','body','forge'].includes(where))return aim('halo')
@@ -84,35 +178,71 @@ function apply(next,restore=false){
 }
 const error=text=>{msg=text;render()}
 async function send(action){
-  if(pending||disconnected)return
+  if(pending||disconnected||review?.playback)return
   const body={action,seq:state.seq}
   if(action==='start'){
-    const demo=inspectBelt&&state.config.backend==='archive'
-    body.full=demo||ui.full
-    body.brief=demo?examples[1]:ui.draft.replace(/\s+/g,' ').trim()
+    if(code()){
+      body.brief=ui.draft.replace(/\s+/g,' ').trim()
+      if(state.source==='rehearsal')body.scenario=exercises[ui.exercise][0]
+    }else{
+      const demo=inspectBelt&&state.config.backend==='archive'
+      body.full=demo||ui.full
+      body.brief=demo?examples[1]:ui.draft.replace(/\s+/g,' ').trim()
+    }
     if(body.brief.length<2)return error('请先写下委托。')
   }else if(action==='configure')Object.assign(body,ui.patch)
   else if(action!=='new')body.id=state.id
+  if(code()&&['approve','discard'].includes(action)){
+    if(!state.gate||halo.querySelector('[data-ready]')?.dataset.request!==state.gate.id||pages.visible)return
+    body.request=state.gate.id
+    if(state.status==='question'&&action==='approve'){
+      body.answers=readAnswers(halo,state.gate)
+      if(body.answers.some(a=>a.length===0)){
+        const field=halo.querySelectorAll('fieldset')[body.answers.findIndex(a=>a.length===0)]
+        field?.querySelector('input')?.focus()
+        field?.classList.add('required')
+        return
+      }
+    }
+  }
   if(OFFLINE){
     try{if(!local.dispatch(body))error('状态发生变化，请重新确认。')}
     catch{error('请检查委托内容。')}
     return
   }
   pending=true
+  const turn=inflight=new AbortController()
+  const timer=setTimeout(()=>turn.abort(),8000)
   render()
   let reason
   try{
-    const reply=await fetch('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    const reply=await fetch('/command',{method:'POST',signal:turn.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     if(!reply.ok)reason=reply.status===409?'状态已经变化，请重新核对。':'操作未完成，请检查输入与线路。'
-  }catch{reason='没有收到回应，请检查本机连接。'}
+  }catch{reason='未收到回应。请核对当前状态，再决定是否重试。'}
+  finally{clearTimeout(timer)}
+  if(turn!==inflight)return
+  inflight=null
   pending=false
-  if(reason)return error(reason)
+  if(reason&&body.seq===state.seq)return error(reason)
   render()
 }
 function op(key){
   if(!key||!state||pending||disconnected||!room.settled)return
   clearTimeout(follow)
   if(key==='back')return aim('room')
+  if(code()&&key==='pip')return room.helper.prompt(!room.helper.manual)
+  if(code()&&key==='compose'&&!busy(state)){
+    reset()
+    ui.mode='compose'
+    return aim('desk',true)
+  }
+  if(code()&&book.has(key))return pages.show(state,key)
+  if(key==='lamp'&&!busy(state)){
+    if(OFFLINE){location.hash='lamp';location.reload()}
+    else window.open('/rehearsal#lamp','_blank','noopener')
+    return
+  }
+  if(key==='code'&&OFFLINE&&!busy(state)){location.hash='';location.reload();return}
   if(key==='visits'&&!busy(state)){
     aim('room')
     return room.visit()
@@ -155,7 +285,13 @@ function op(key){
   else if(key.startsWith('seat'))ui.detail=Number(key.slice(4))
   else if(key==='visit')return aim(seats[ui.detail].shot)
   else if(key==='cancel'||key==='new'){ui.confirm=key;return aim('halo',true)}
-  else if(key==='example')ui.draft=examples[++example%examples.length]
+  else if(key==='example'){
+    if(!code())ui.draft=examples[++example%examples.length]
+    else if(state.source==='rehearsal'){
+      ui.exercise=(ui.exercise+1)%exercises.length
+      ui.draft=exercises[ui.exercise][2]
+    }else ui.draft=requests[++example%requests.length]
+  }
   else if(key==='team')ui.full=!ui.full
   else if(key==='cal')ui.mode='cal'
   else if(key==='pixel')ui.pixel=room.pixel()
@@ -187,6 +323,9 @@ function op(key){
 function pick(key){
   if(!state||pending)return
   clearTimeout(follow)
+  if(code()&&key==='compose')return op('compose')
+  if(code()&&book.has(key))return pages.show(state,key)
+  if(code()&&key==='rehearse')return aim('desk')
   if(key==='rehearse'&&where==='forge'&&state.config.backend==='archive'&&!busy(state)){
     inspectBelt=true
     return send('start')
@@ -203,33 +342,44 @@ function pick(key){
   if(where==='body'&&key==='Mica')return
   const station=stationFor(key)
   if(key==='Mica'||station){
-    const task=state.children.find(c=>c.role===key)
+    const task=currentChild(state,key)
     const target=station?.shot||(busy(state)?'halo':'desk')
     if(key==='Mica')room.say(key,busy(state)?'去看中央投影台吧。':'来，在我的桌上写下来。')
-    else if(task?.status==='running')room.say(key,station.line)
+    else if(task?.status==='running')room.say(key,code()?task.description.slice(0,30):station.line)
     else if(task?.note)room.say(key,task.note.length>22?task.note.slice(0,21)+'…':task.note)
     if(where!==target)follow=setTimeout(()=>aim(target),1400)
     return
   }
   if(key==='screen'&&where==='screen')return room.cycle()
-  const target={read:'archive',edit:'edit',run:'run',screen:'screen',sky:'sky',desk:'desk',rack:'rack',halo:'halo',kite:'kite',rover:'rover',forge:'forge'}[key]
+  const target={room:'room',read:'archive',archive:'archive',edit:'edit',run:'run',screen:'screen',sky:'sky',desk:'desk',rack:'rack',halo:'halo',kite:'kite',rover:'rover',forge:'forge'}[key]
   if(target&&where!==target)aim(target)
   else if(!target&&where!=='room')aim('room')
 }
 async function start(){
-  room=await createRoom({pack:PACK,onPick:pick})
+  room=await createRoom({pack:PACK,onPick:pick,review})
+  pages=reader(()=>{render()})
   ;({desk,rack,halo}=room.glass)
   for(const node of [desk,rack,halo]){
-    node.addEventListener('click',e=>op(e.target.closest('button')?.dataset.op))
+    node.addEventListener('click',e=>{
+      const button=e.target.closest('button')
+      if(button?.isConnected&&!button.disabled)op(button.dataset.op)
+    })
     node.addEventListener('input',e=>{
       if(e.target.id==='brief')ui.draft=e.target.value
+      e.target.closest('fieldset')?.classList.remove('required')
+      if(e.target.matches('#halo .other')&&e.target.value.trim()){
+        const radio=e.target.closest('fieldset').querySelector('[type=radio]:checked')
+        if(radio)radio.checked=false
+      }
+      if(e.target.matches('#halo [type=radio]'))e.target.closest('fieldset').querySelector('.other').value=''
       if(e.target.id==='filter'){ui.index=0;listModels(rack,state,ui)}
     })
   }
   setInterval(()=>{if(preview&&!document.hidden)lampDisplay(preview,state.design,performance.now()/1000)},100)
   window.addEventListener('keydown',e=>{
-    if(e.isComposing||e.repeat||!state)return
+    if(e.isComposing||e.repeat||!state||pages.visible||e.target.closest('#lab'))return
     if(e.key==='Escape'){
+      if(room.helper.manual)return room.helper.prompt(false)
       if(ui.confirm)return op('no')
       if(ui.mode!=='main'||ui.ledger||ui.detail!=null||msg)return op('main')
       return aim('room')
@@ -239,6 +389,11 @@ async function start(){
       return
     }
     if(e.ctrlKey||e.metaKey||e.altKey)return
+    if(code()&&(e.code==='KeyH'||e.key==='?')){
+      clearTimeout(follow)
+      room.helper.prompt(!room.helper.manual)
+      return
+    }
     const name=['kite','room','desk','halo','rack','archive','forge','edit','run','rover'][Number(e.key)]
     if(/^\d$/.test(e.key)&&name)aim(name)
     if(e.code==='KeyC')op('body')
@@ -256,12 +411,16 @@ async function start(){
     if(e.code==='KeyP'){ui.pixel=room.pixel();render()}
     if(e.code==='KeyM'){ui.audio=room.audio(true);render()}
   })
-  if(OFFLINE){local=rehearsal(next=>apply(next));apply(local.snapshot(),true)}
+  if(OFFLINE){
+    local=old?rehearsal(next=>apply(next)):workshop({push:next=>apply(next),clock:review?.clock})
+    apply(local.snapshot(),true)
+    review?.connect({room,aim,op,apply,ui,exercises,snapshot:()=>local.snapshot(),dispatch:body=>local.dispatch(body)})
+  }
   else{
     const stream=new EventSource('/events')
     stream.addEventListener('restore',e=>apply(JSON.parse(e.data),true))
     stream.onmessage=e=>apply(JSON.parse(e.data))
-    stream.onerror=()=>{disconnected=true;render()}
+    stream.onerror=()=>{unlockRequest();disconnected=true;room.helper.lost(true);render()}
   }
   document.getElementById('load').hidden=true
 }

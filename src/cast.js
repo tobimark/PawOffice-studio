@@ -76,12 +76,15 @@ export function crew(stage){
     const study=span((t+2.327)%9.647,.7,1.7,5.75,7.99)
     // Both recipients sit on the left. First point high at the archive,
     // then sweep down to the desk. A separate response looks at the caller.
-    const high=p==='brief'?span(e,.081,.513,.973,1.392):0
-    const point=-high-(p==='brief'?span(e,.892,1.472,1.852,2.183):0)
+    const high=s.assignment?(['Wisp','Forge'].includes(s.assignment)?span(e,.04,.47,.86,1.55):0):
+      p==='brief'?span(e,.081,.513,.973,1.392):0
+    const point=s.assignment?(['Wisp','Relay','Rover'].includes(s.assignment)?-1:1)*span(e,.04,.47,.86,1.55):
+      -high-(p==='brief'?span(e,.892,1.472,1.852,2.183):0)
     const focusLeft=p==='brief'?rise(e,1.561,2.218):p==='parallel'?1-rise(e,.591,1.543):0
     ask=T.MathUtils.damp(ask,p==='review'?1:0,6.37,d)
     const inspect=p==='idle'||p==='rest'?study:p==='brief'||p==='review'?0:.86
-    gaps[0]=mica({...state(0),q:s.q,grip:s.grip,press:s.press,point,high,ask,focusLeft,study:s.q<0?inspect*(1-pointer[0]):0}).gap
+    const nod=s.heard<1.16?span(s.heard,.065,.37,.45,.86):0
+    gaps[0]=mica({...state(0),q:s.q,grip:s.grip,press:s.press,point,high,ask,nod,focusLeft,study:s.q<0?inspect*(1-pointer[0]):0}).gap
     if((actions.Mica||paths.Mica)&&p==='rest'&&s.q<0){
       const {amount:m=0,name,u=0}=actions.Mica||{}
       const turn=paths.Mica?.turn||0,beat=m*Math.sin(13*u)

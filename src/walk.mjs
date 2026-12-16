@@ -13,7 +13,7 @@ const dir=pathToFileURL(mkdtempSync(fileURLToPath(root)+'test-')+'/')
 const events=[],errors=[],opens=[]
 const dest=live?dir:file('evidence/')
 mkdirSync(dest,{recursive:true})
-const app=await listen({dir,open(options){
+const app=await listen({dir,legacy:true,open(options){
   if(!live)throw Error('Local test cannot call Claude')
   opens.push(options.model)
   return openClaude(options)
