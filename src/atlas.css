@@ -1,0 +1,50 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--amber:#ffc871;--green:#80e7cf;--line:#314653;--shadow:#040c12}
+body,html{width:100%;height:100%;margin:0;overflow:hidden;background:#091622;color:#d4dfdc}
+body{display:grid;grid-template-columns:clamp(174px,16vw,256px) 1fr;font:600 clamp(14px,1.02vw,17px)/1.45 "Microsoft YaHei UI",system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:hover,button:focus-visible{color:var(--amber);outline:1px solid var(--amber);outline-offset:-1px}
+button[aria-pressed=true]{color:var(--amber);background:#493628;border-color:#bf8046}
+#wait{position:fixed;inset:0;background:#0d1d2b;color:var(--green);display:grid;place-items:center;z-index:10}
+[hidden]{display:none!important}
+aside{min-height:0;display:flex;flex-direction:column;background:linear-gradient(116deg,#152535,#0c1924 77%);border-right:4px solid #071018;box-shadow:inset -2px 0 #314452}
+header{display:flex;align-items:center;gap:12px;padding:1.55em 1em .33em;font-size:1.35em;color:#ffefcf;letter-spacing:.08em}
+header svg{color:var(--amber);width:1.08em}
+.serial,.guide{font:600 .85em/1.8 Consolas,"Microsoft YaHei UI",monospace;color:#86a8b1;padding:0 1.8em 1.65em;letter-spacing:.04em}
+nav{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#466169 #0d1a25;border-top:1px solid var(--line);margin:0 0 .4em}
+nav button{display:flex;align-items:center;gap:.88em;text-align:left;width:100%;border-bottom:1px solid #293d49;min-height:clamp(38px,6.35vh,72px);padding:4px 1.45em}
+nav button[aria-pressed=true]{background:linear-gradient(90deg,#493425,#202831);box-shadow:inset 4px 0 var(--amber);border-color:#6b513d}
+nav span{font:700 .83em Consolas,monospace;color:#6b919d}
+nav small{margin-left:auto;color:#8da9ad;font-weight:500;white-space:nowrap}
+nav [aria-pressed=true] span{color:var(--amber)}
+main{display:grid;min-width:0;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+#bay{position:relative;min-width:0;min-height:0;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#slate,#camera,#bodies{position:absolute;top:clamp(12px,3vh,40px);left:3%;pointer-events:none}
+#code{font:700 .88em Consolas,monospace;color:var(--green);letter-spacing:.14em}
+h1{font-size:clamp(26px,3vw,53px);letter-spacing:.1em;margin:.2em 0 0;color:#ffedc8}
+#duty{margin:.25em 0;font-weight:500;color:#95b9c9}
+#camera,#bodies{display:flex;gap:4px;left:auto;right:3%;pointer-events:auto}
+#bodies{top:auto;bottom:15px;align-items:center;font-size:.94em}
+#bodies span{padding-right:7px;color:var(--green)}
+#camera button,#bodies button{font-size:.92em;padding:.35em .72em;background:#0a1a28e8;box-shadow:inset 0 0 0 1px #38545d}
+#deck{position:relative;background:#11202c;border-top:3px solid #3c5161;box-shadow:0 -4px 0 #040d15}
+#transport{display:flex;align-items:center;gap:6px;padding:.65em 3%;background:linear-gradient(#263b48,#172430);border-bottom:2px solid #060f18}
+#transport button,#clips button{min-width:2.55em;padding:.34em .68em;background:linear-gradient(#233845,#182b36);border:1px solid #435863;box-shadow:0 2px 0 var(--shadow),0 0 0 1px #07111b;border-radius:3px}
+#transport button:active,#clips button[aria-pressed=true]{transform:translateY(1px);background:#423329;border-color:#ebaf63;box-shadow:inset 0 2px 3px #241810}
+#transport #play{color:#10202a;background:var(--amber);border-color:#ffdea2;min-width:3.3em}
+#position{min-width:40px;flex:1;accent-color:var(--amber);margin:0 1em;cursor:ew-resize}
+#time{font:700 1em Consolas,monospace;color:var(--green);min-width:6.4em}
+#panel{padding:1em 3% .75em;max-height:34vh;overflow:auto;scrollbar-color:#466169 #0d1a25;scrollbar-width:thin}
+#clips{display:grid;gap:9px}
+#clips div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#clips span{width:5.2em;color:#8eb2bc;font-size:.92em}
+#clips button{font-size:.94em}
+#hint{margin-top:.7em;font-weight:500;font-size:.86em;color:#9eb9c4}
+@media(max-height:780px),(max-width:980px){
+  header{padding:.75em 1em .2em}.serial{padding-bottom:.8em}.guide{display:none}
+  #deck{font-size:12px}#panel{padding:.68em 2%}#transport{padding:.55em 2%}
+  #camera,#bodies{font-size:12px}#hint{margin-top:.5em}
+}
+@media(max-width:770px){body{grid-template-columns:98px 1fr}nav small,#time,.serial{display:none}header,nav button{padding:.5em .35em;font-size:14px}header svg{display:none}#camera{flex-direction:column}#transport{gap:3px}#position{margin:0 4px}}

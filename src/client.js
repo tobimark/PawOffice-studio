@@ -11,7 +11,7 @@ import {currentChild} from './signals.js'
 const examples=['雾港七号台。设计两帧潮青色脉动心形灯，中心明暗交替。','金色的末班车穿过雾港，车灯一盏接一盏点亮。','让玫瑰红的星星在夜空中闪动。']
 const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
 const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
-const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:1,pixel:2,index:0}
+const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:2,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
 let pages,inflight,replyDraft,submission,modelDraft
 let unsent=false
@@ -74,6 +74,7 @@ function reset(){
 }
 function render(){
   if(!state)return
+  ui.audio=room.sound.mode;ui.mix=room.sound.mix;ui.song=room.sound.title
   ui.shell=room.body.index
   ui.quiet=room.helper.quiet
   desk.toggleAttribute('data-post',code()&&where!=='body')
@@ -187,6 +188,7 @@ function apply(next,restore=false){
     const start=firstView
     firstView=''
     if(!busy(state)){
+      if(start==='sky')return aim('sky')
       if(start==='visits')room.visit()
       if(start==='line')return aim('forge')
       if(start==='octo')return aim('kite')
@@ -246,8 +248,17 @@ async function send(action){
       }
     }
   }
+  // Acknowledgement belongs to the tab that actually sent the brief.
+  // Never steal the camera on a peer's SSE, a rejected POST, or an answer.
+  const dispatched=code()&&action==='approve'&&state.status==='permission'&&where==='halo'
+  const pullBack=()=>{
+    if(dispatched&&state.id===body.id&&where==='halo'&&!pages.visible&&!room.helper.manual)aim('room')
+  }
   if(OFFLINE){
-    try{if(!local.dispatch(body))error('状态发生变化，请重新确认。')}
+    try{
+      if(!local.dispatch(body))error('状态发生变化，请重新确认。')
+      else pullBack()
+    }
     catch{error('请检查委托内容。')}
     submission=null
     return
@@ -265,6 +276,7 @@ async function send(action){
   if(turn!==inflight)return
   inflight=null
   pending=false
+  if(!reason)pullBack()
   if(reason&&submission===body)submission=null
   if(reason&&(body.seq===state.seq||body.request&&body.request===state.gate?.id))return error(reason)
   render()
@@ -345,6 +357,9 @@ function op(key){
   else if(key==='cal')ui.mode='cal'
   else if(key==='pixel')ui.pixel=room.pixel()
   else if(key==='mute')ui.audio=room.audio()
+  else if(key==='mix')ui.mode='mix'
+  else if(key==='tune')room.sound.next()
+  else if(key.startsWith('level-'))room.sound.adjust(key.slice(6))
   else if(code()&&key==='quiet')room.helper.toggleQuiet()
   else if(key==='bars'){room.cycle();return aim('screen')}
   else if(busy(state))return
@@ -372,7 +387,7 @@ function op(key){
   render()
 }
 function pick(key){
-  if(!state||pending)return
+  if(!state||pending||pages?.visible)return
   clearTimeout(follow)
   if(code()&&key==='compose')return op('compose')
   if(code()&&book.has(key))return pages.show(state,key,where)
@@ -383,7 +398,7 @@ function pick(key){
   }
   if(key.startsWith('Key')){
     if(where!=='rack')return aim('rack')
-    if(code()&&(busy(state)||ui.confirm||state.replay||ui.mode==='cal'||key==='KeyPatch'&&ui.mode!=='main'))return
+    if(code()&&(busy(state)||ui.confirm||state.replay||['cal','mix'].includes(ui.mode)||key==='KeyPatch'&&ui.mode!=='main'))return
     return op(({KeyHost:'host',KeyModel:'model',KeyPatch:'configure'})[key])
   }
   if(key==='SendKey'){
@@ -409,7 +424,7 @@ function pick(key){
 }
 async function start(){
   room=await createRoom({pack:PACK,onPick:pick,review,onPreference:render})
-  pages=reader(()=>{render()},aim)
+  pages=reader(room.tube,()=>{render()},aim)
   ;({desk,rack,halo}=room.glass)
   for(const node of [desk,rack,halo]){
     node.addEventListener('click',e=>{
@@ -433,7 +448,11 @@ async function start(){
   }
   setInterval(()=>{if(preview&&!document.hidden)lampDisplay(preview,state.design,performance.now()/1000)},100)
   window.addEventListener('keydown',e=>{
-    if(e.isComposing||e.repeat||!state||pages.visible||e.target.closest('#lab'))return
+    if(e.isComposing||e.repeat||!state||e.target.closest('#lab'))return
+    if(pages.visible){
+      if(e.key==='Escape'){e.preventDefault();pages.close()}
+      return
+    }
     if(code()&&where==='room'&&e.key==='Tab'&&!e.shiftKey&&e.target.matches('body,#view')){
       e.preventDefault()
       return room.helper.focus()
@@ -468,6 +487,12 @@ async function start(){
     const name=['kite','room','desk','halo','rack','archive','forge','edit','run','rover'][Number(e.key)]
     if(/^\d$/.test(e.key)&&name)aim(name)
     if(e.code==='KeyC')op('body')
+    if(e.code==='KeyV')return aim(where==='sky'?'room':'sky')
+    if(!room.helper.manual&&code()){
+      if(e.code==='KeyL')room.weather.turn('weather',e.shiftKey?-1:1)
+      if(where==='sky'&&e.code==='KeyA')room.weather.turn('auto')
+      if(where==='sky'&&e.code==='KeyZ')room.weather.turn('fold')
+    }
     if(e.code==='KeyW')room.wave()
     if(e.code==='KeyB')room.gesture()
     if(e.code==='KeyJ'){

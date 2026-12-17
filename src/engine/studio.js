@@ -97,7 +97,7 @@ export async function createStage(canvas,pack,qa,report) {
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.info.autoReset=false
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(31,1,.08,128)
-  pack.lab.sky=[[.167,.25,.352],[.068,.102,.163],[.286,.359,.414],.621,1]
+  const spill={value:new T.Vector3()}
   const lab=pack.lab,wear=paint(),soft=radial(),room=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer)
   scene.environment=pmrem.fromScene(room,.04,.05,30,{size:64}).texture
   scene.environmentIntensity=lab.env*.66
@@ -105,7 +105,7 @@ export async function createStage(canvas,pack,qa,report) {
   const bay=new T.Group()
   bay.name='Observation deck'
   scene.add(bay)
-  const color=new T.Color(),paintChips=makePatina()
+  const color=new T.Color(),paintChips=makePatina(spill)
   function materialize(root,actors=true,outdoors=false){
     const touched=new Set()
     root.traverse(mesh=>{
@@ -155,15 +155,17 @@ export async function createStage(canvas,pack,qa,report) {
   }
   lab.key[4]=.628
   const key=spot(lab.key,10,true),rim=spot(lab.rim,8,false)
+  const daylight=[key,rim]
   for(const [tint,strength,pos] of [lab.moon,lab.fill]){
     const light=new T.DirectionalLight(tint,strength*.76)
-    light.position.fromArray(pos);scene.add(light)
+    light.position.fromArray(pos);scene.add(light);daylight.push(light)
   }
-  scene.add(new T.HemisphereLight(0x7192cb,0x765034,.28))
+  const dome=new T.HemisphereLight(0x7192cb,0x765034,.28)
+  scene.add(dome);daylight.push(dome)
   const times={value:0}
   const atmosphere=new T.Mesh(new T.SphereGeometry(86,44,28),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{
-      time:times,night:{value:0},lab:{value:1},low:{value:new T.Vector3(...lab.sky[0])},high:{value:new T.Vector3(...lab.sky[1])},
+      time:times,moonDisc:{value:0},embers:{value:0},night:{value:0},lab:{value:1},low:{value:new T.Vector3(...lab.sky[0])},high:{value:new T.Vector3(...lab.sky[1])},
       cloud:{value:new T.Vector3(...lab.sky[2])},cloudMix:{value:lab.sky[3]},skyKind:{value:lab.sky[4]}},
     vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:pack.sky
@@ -250,7 +252,8 @@ export async function createStage(canvas,pack,qa,report) {
     renderer.render(scene,camera)
     lens.draw()
   }
-  return {focus,lens,renderer,camera,scene,pip,aerial,resources,obj,glow,ground,resize,draw,rt,bay,shadow,key,rim,materialize,paintChips,roomDepth}
+  const climate={daylight,spill,sky:atmosphere.material.uniforms,port:{value:new T.Vector4()},fog:{value:0},wet:{value:1},snow:{value:0},clock:times}
+  return {climate,focus,lens,renderer,camera,scene,pip,aerial,resources,obj,glow,ground,resize,draw,rt,bay,shadow,key,rim,materialize,paintChips,roomDepth}
 }
 
 // Three r187 sets IncidentLight.visible to false only for zero RGB from

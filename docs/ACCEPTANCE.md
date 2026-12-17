@@ -1,5 +1,18 @@
 # P1 验收 · 雾港信标
 
+## 2026-12-17 · 派工全景、天气、雾港电台和独立图鉴
+
+本机可用 [离线双页包](../src/evidence/sky/PawOffice-Sky.zip) 和 [雾港电台试听包](../src/evidence/sky/Windpost-Sessions.zip)。解压后用桌面版 Chrome 打开。录像分别为 [工作室 81 秒](../src/evidence/sky/Studio-view.mp4) 和 [图鉴 33 秒](../src/evidence/sky/Atlas-view.mp4)，录的是实际网页输出，观看版将游戏声音整体提升 13 dB。拍摄使用内存演练，保留原始时间和间隔。工作室拍摄后收紧了分路关闭时的尾音，移除了混音台重复的返回键。
+
+- 进 [工作室](../Workshop.html)，点窗或按 V，拨动旋钮。看 [海雾](../src/evidence/sky/mist.png)、[晴昼](../src/evidence/sky/sun.png)、[室内窗光](../src/evidence/sky/room-sun.png)、[落雪](../src/evidence/sky/snow.png)。八档都是合成的本地天气，不定位。
+- 选“并行查阅”，允许演练。确认后自动拉回 [全景](../src/evidence/sky/crew.png)。在圆台核对 [差异](../src/evidence/sky/diff.png)，返回后再决定，去桌边收件并对照 [试机波形](../src/evidence/sky/tests.png)。实际任务看原生事件，多席和启动时刻均不保证。双页冲突授权中，晚到的同意得到 409，观察页保留机位。
+- 右墙校准 → [调音](../src/evidence/sky/mixer-snow.png)。用 Chrome 的实际声音输出节点检查五首歌、单留音乐、切换静音、只留操作提示、刷新恢复。[各档峰值](../src/evidence/sky/mix-checks.json) 中，关闭三路后，无操作窗口为零。MP3 用游戏的音频图离线渲染，采用独立欣赏增益。[五首与角色点名](../src/evidence/sky/ost/checks.json) 总计约 7 分 43 秒，去掉点名后约 7 分 22 秒。解码后 [响度](../src/evidence/sky/levels.txt) 在 −18.3 到 −17.7 LUFS 之间。未做多人盲听或长时疲劳评估。
+- [独立角色图鉴](../Character-Atlas.html) 的 [墨菲展开蓝图](../src/evidence/sky/atlas/Rover-plan.png) 和 [皮普飞向投影台](../src/evidence/sky/atlas/pip-fly-halo.png)。独立页可离线单独移动。检查 11 个对象和五套米卡机体的 [213 个可选组合](../src/evidence/sky/atlas/checks.json)，包含同动作不同机体、场内走位、脸部表情及模型动画原片。时间轴从零定位到中段，暂停单步和小窗口另查。原片、动作和表情不是 213 套独立骨骼动画。修复了蒙皮机体取景、独立审计时多个眼部表情叠加、阿卷携带脱离工位的幻灯片等问题。
+
+本轮 `npm run verify` 通过。加入音乐、音色和保存偏好的单元用例后重跑，共 118 项通过。另跑 `test:tabs`、`test:atlas`、`test:audio` 和 `test:weather`。演练和图鉴没有 HTTP 请求。正式页及演练页都做了[入口验证](../src/evidence/sky/handoff/handoff.json)，拦截除站内 GET 之外的操作。真实模型只使用既有脱敏回放，本轮没有发起付费委托。
+
+[1080p 测量](../src/evidence/sky/performance.json) 用 Chrome 158 前台单页，音频开启，无录屏或截图。4086 个帧间隔的 P50 是 16.7 ms，P95 和 P99 均为 16.8 ms。两次超过 50 ms，最长 116.7 ms。全景工作阶段 469 帧中最长 33.4 ms。[接收机复测](../src/evidence/sky/reader-profile.json) 独立两次冷启动，各打开三次。点击到可读为 643–680 ms，含 640 ms 镜头推近。两次首次最慢帧分别是 33.4 和 83.5 ms，仍有首次停顿。
+
 ## 2026-12-17 · 皮普送信与设备交接
 
 双击 [Workshop.html](../Workshop.html) 可离线运行。真实工作室用 [Start-Workshop.cmd](../Start-Workshop.cmd) 启动。建议先在桌边选“米卡追问”，送上投影台开工。试着离开投影台，点皮普夹着的纸件回台，选修复，核对改动后再授权。完成时可点皮普送回的信封，也可直接从投影台回桌收件。点回执印章能看逐拍试机。切换模型从右墙机架进入，在原处确认换线。

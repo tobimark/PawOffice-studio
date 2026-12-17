@@ -119,7 +119,7 @@ try{
     })
     await capture('crew-'+i,async()=>{
       await hit('approve');await status('working')
-      if(!(i%2))await hit('back')
+      await page.waitForSelector('body[data-shot=room]')
       if(i%2){await key('6');await wait(3000);await key('1')}
       if(mode===1){
         await status('question');await key('3');await ready('halo')

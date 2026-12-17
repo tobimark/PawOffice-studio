@@ -7,7 +7,7 @@ const lerp=T.MathUtils.lerp
 
 // Foot targets are in the lower deck's coordinate system. Never transport
 // a planted boot with the root. Turning and reversing also consume steps.
-export function walkway(stage,actor){
+export function walkway(stage,actor,land){
   const at=s=>actor.getObjectByName('Mica'+s)
   const root=at(''),spine=at('Spine')
   const road=new T.CatmullRomCurve3([
@@ -105,7 +105,7 @@ export function walkway(stage,actor){
     const u=T.MathUtils.smoothstep(a.t,0,1)
     a.foot.pos={cx:lerp(a.from.cx,a.to.cx,u),cz:lerp(a.from.cz,a.to.cz,u),
       x:lerp(a.from.x,a.to.x,u),z:lerp(a.from.z,a.to.z,u),yaw:lerp(a.from.yaw,a.to.yaw,u)}
-    if(a.t>=1){progress=a.dest;facing=a.angle;step=null}
+    if(a.t>=1){progress=a.dest;facing=a.angle;step=null;land?.()}
   }
   function tick(dt,job,lever,cue=-1){
     const atTable=busy(job)||lever

@@ -1,4 +1,6 @@
-import {changes} from './signals.js'
+import {changes,seatState} from './signals.js'
+import {soundscape} from './soundscape.js'
+import {tracks} from './songbook.js'
 
 // Short, mostly percussive signatures: tape, finder, cutting head, printer,
 // command relay, test pulse and the two directions of the dispatch radio.
@@ -17,15 +19,33 @@ const tools={
   fault:[[293,227,.082,.239],[247,185,.072,.227,.132]]
 }
 
-// No recurring score or machinery loops. The only continuous sound is
-// filtered harbour air. Its level is below the fingertip and decision cues.
-export function quietRoom(){
-  const diff=changes()
-  let ac,out,air,fx,mode=1,hidden=false,last=-1,lastTool=-1,lastIssue=-1,notice='',lock=-1
+export function preferences(storage){
+  const mix={cast:75,port:75,music:50}
+  let mode=2,track=0
+  try{
+    const pref=JSON.parse(storage.getItem('paw.sound'))
+    if([0,1,2].includes(pref?.mode))mode=pref.mode
+    if(Number.isInteger(pref?.track)&&pref.track>=0&&pref.track<=tracks.length)track=pref.track
+    for(const k of Object.keys(mix))if([0,25,50,75,100].includes(pref?.mix?.[k]))mix[k]=pref.mix[k]
+  }catch{}
+  return {mode,mix,track}
+}
+export function quietRoom(storage){
+  const diff=changes(),prefs=preferences(storage),mix=prefs.mix
+  let ac,out,fx,field,mode=prefs.mode,prior=mode||2,hidden=false,last=-1,lastTool=-1,lastIssue=-1,notice='',lock=-1
+  let climate=[485,1],occupied=[],track=prefs.track
+  function weather(hz,wet,weights){
+    climate=[hz,wet,weights]
+    field?.climate(...climate)
+  }
   const setLevel=()=>{
     if(!out)return
-    out.gain.setTargetAtTime(hidden||!mode?0:.32,ac.currentTime,.055)
-    air.gain.setTargetAtTime(mode===2?.036:0,ac.currentTime,.34)
+    out.gain.setTargetAtTime(hidden||!mode?0:.43,ac.currentTime,.027)
+    field?.levels(mode,mix)
+  }
+  function save(){
+    try{storage?.setItem('paw.sound',JSON.stringify({mode,mix,track}))}catch{}
+    unlock();setLevel();event('switch');return mode
   }
   // Opening the OS device can take hundreds of milliseconds. Do it while
   // the shaders compile, leaving audio disconnected until an actual gesture.
@@ -47,20 +67,10 @@ export function quietRoom(){
       out.connect(ac.destination)
       fx=ac.createGain()
       fx.connect(out)
-      air=ac.createGain()
-      air.gain.value=0
-      air.connect(out)
-      const noise=ac.createBuffer(1,ac.sampleRate*6,ac.sampleRate),data=noise.getChannelData(0)
-      let sample=0
-      for(let i=0;i<data.length;i++){
-        sample=.983*sample+.119*(Math.random()-.5)
-        data[i]=sample*Math.min(1,i/300,(data.length-i)/300)
+      if(ac.createStereoPanner){
+        field=soundscape(ac,out,fx)
+        field.climate(...climate)
       }
-      const src=ac.createBufferSource(),lp=ac.createBiquadFilter()
-      src.buffer=noise;src.loop=true
-      lp.frequency.value=485
-      src.connect(lp).connect(air)
-      src.start()
       setLevel()
     }
     if(ac.state==='suspended')ac.resume().catch(()=>{})
@@ -77,7 +87,7 @@ export function quietRoom(){
     osc.onended=()=>{osc.disconnect();amp.disconnect()}
     osc.start(t);osc.stop(t+duration)
   }
-  function event(k){
+  function event(k,id){
     if(!out||!mode||hidden)return
     const now=ac.currentTime
     if(['ask','error','success'].includes(k)){
@@ -85,6 +95,7 @@ export function quietRoom(){
       // An immediate permission request must still be audible after the
       // desk switch. Also duck sounds already scheduled, e.g. Pip's cue.
       notice=k;lock=now+1
+      field?.protect(1)
       fx.gain.cancelScheduledValues(now)
       fx.gain.setTargetAtTime(.05,now,.017)
       fx.gain.setTargetAtTime(1,lock,.078)
@@ -92,6 +103,13 @@ export function quietRoom(){
       if(k==='error'){note(294,220,.146,.5,0,true);note(220,165,.082,.38,.16,true)}
       if(k==='success'){note(330,330,.102,.41,0,true);note(494,494,.083,.49,.107,true);note(659,659,.072,.57,.204,true)}
       return
+    }
+    if(field&&mode===2){
+      if(k==='hero')return field.speak(typeof id==='string'?id:['Mica','Relay','Wisp','Skiff'][id],'touch')
+      if(k==='pip'||k==='guide')return field.speak('pip','touch')
+      if(k==='song'||k==='rook'||k==='bell')return field.speak({song:'Swell',rook:'Rivet',bell:'Bell'}[k],'touch')
+      if(k==='crtOn'||k==='crtOff')return field.prop('screen')
+      if(k==='clack')return field.prop('desk')
     }
     // A fast test can fail within a few milliseconds of a tool tick. Let
     // one fault through, but never stack repeated alerts over a decision.
@@ -113,10 +131,31 @@ export function quietRoom(){
     last=now
   }
   function update(job,restore=false){
-    const cue=diff(job,restore)?.cue
-    if(cue&&['planning','working','merging'].includes(job.status))event(cue)
+    const delta=diff(job,restore)
+    if(!delta)return
+    occupied=job.children?.filter(c=>c.role&&seatState(job,c.role)==='running').map(c=>c.role)||[]
+    if(['planning','working','merging'].includes(job.status)){
+      if(delta.cue)event(delta.cue)
+      if(!restore&&!hidden)field?.crew(delta.children)
+    }
   }
-  return {prepare,unlock,event,update,pause(v){hidden=v;setLevel()},
-    cycle(){mode=(mode+1)%3;unlock();setLevel();event('switch');return mode},
-    mute(){mode=mode?0:1;unlock();setLevel();return mode}}
+  return {prepare,unlock,event,update,weather,pause(v){hidden=v;setLevel()},
+    tick(s,shot,status,flying,locate){
+      if(!field||mode!==2||hidden||ac.state==='suspended')return
+      s.occupied=occupied
+      field.tick(s,shot,status,flying,locate,track)
+    },
+    speak(id,what){if(!hidden)field?.speak(id,what)},
+    prop(k){if(!hidden)field?.prop(k)},
+    get mode(){return mode},mix,
+    get title(){return track?tracks[track-1].name:'自动轮播'},
+    next(){track=(track+1)%(tracks.length+1);save()},
+    adjust(k){
+      if(!Object.hasOwn(mix,k))return
+      mix[k]=(mix[k]+25)%125
+      save()
+      if(k==='cast')field?.speak('Mica','touch')
+    },
+    cycle(){mode=(mode+2)%3;if(mode)prior=mode;return save()},
+    mute(){mode=mode?0:prior;return save()}}
 }

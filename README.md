@@ -4,7 +4,9 @@
 
 **笔记本写委托、收回执。中央投影台开工、答复和核准写入。右墙机架换模型。** 皮普带着封蜡信、问号签或增删签飞到设备边。点纸件能找到设备，决定始终由你在投影台做。
 
-本机可先看[45 秒真实委托选段](src/evidence/p2/PawOffice-Post.mp4)、[完整委托录像](src/evidence/p2/claude-tour/PawOffice-claude.mp4)，或打开[试玩实录与交互回放](src/evidence/p2/index.html)。上方三个入口重放以往的真实事件，画面由新版实时渲染，不会发起模型请求。实拍和影片留在本机，不随源码分发。上一版的[07 与 P1 实拍对照](src/evidence/p1/baseline.html)仅作历史参考。
+窗边的铜拨轮控制八种天气与光照。点窗或按 V 看港口，滚轮换档。回书桌切到“并行查阅”，在投影台开工后松开鼠标，观察米卡和皮普怎样分头接应六个工位。点试机章，镜头会带你到左墙接收机。按 Esc 回来。
+
+本机可先看[本轮演练录像](src/evidence/sky/Studio-view.mp4)。前一版保留了[45 秒真实委托选段](src/evidence/p2/PawOffice-Post.mp4)、[完整委托录像](src/evidence/p2/claude-tour/PawOffice-claude.mp4)，或打开[试玩实录与交互回放](src/evidence/p2/index.html)。历史回放只使用脱敏事件，不会发起模型请求。实拍和影片留在本机，不随源码分发。上一版的[07 与 P1 实拍对照](src/evidence/p1/baseline.html)仅作历史参考。
 
 ## 从这里进入
 
@@ -12,12 +14,27 @@
 | --- | --- |
 | 双击 `Start-Workshop.cmd` 或运行 `npm start` | 启动本机 Claude Code 工作室。双击启动器会打开浏览器。确认发送才会请求已配置的模型，可能计费 |
 | 双击 `Workshop.html` | 独立离线演练。可以断网使用，脚本只在内存运行。桌边带 ↻ 的标签可切换四种演练 |
+| 双击 [Character-Atlas.html](Character-Atlas.html) | 独立离线图鉴。左侧选人，米卡可换五套机体。拖动旋转，滚轮缩放，空格暂停，左右键逐帧，Home 重播。图鉴与游戏没有互相跳转的入口 |
 | `npm run dev` | 用最新源码启动离线演练。在浏览器打开终端打印的地址 |
 | 双击 `Review-Workshop.cmd` 或运行 `npm run lab:recorded` | 在独立评审室重放两次实测。可以拖动、逐帧看、调镜头。选“实测回放 · 核对行号与节拍”查看米卡原话与皮普核对。不会启动 CLI |
 | 打开[本机独立评审页](src/evidence/p2/Review-Workshop.html) | 无需启动服务。已打包本次验收的两段脱敏实测和九条演练。只读回放时，决定键锁住。屏幕左上角的 ＋ 展开评审工具 |
 | `npm run lab` | 以手动演练进入评审室。可选动作、片段、镜头、光照、飞行速度和随机种子 |
 
 首次在新电脑开发，请先安装 Node.js 22.18+ 的 22 系列或 24 及以上版本，在项目根执行 `npm ci`。使用支持 WebGL 2 的桌面 Chrome。在线方式还需要单独安装 Claude Code，配置本机可用的模型连接。Windows 上按 CLI 要求准备 Git for Windows。服务只绑定本机，终端按 Ctrl+C 退出。只体验离线页无需安装依赖。
+
+## 听雾港
+
+首次点一下场景或按键会启动声音。按 **4 → 校准 → 调音**，在机架上点歌名可以依次试听五首，最后回到自动轮播。点配乐、环境、角色可分别循环调节，满格再按关闭。声场还有仅操作提示和静音两档，M 负责总静音和恢复。图鉴在右上角单独开启试听，只在选人、换动作或按重播时发声。
+
+| 曲目 | 速度 | 首次进场对应天气 |
+| --- | --- | --- |
+| [七号线的晚班](src/evidence/sky/ost/01-七号线的晚班.mp3) | 68 BPM | 港雨、蓝调 |
+| [高架桥上的早茶](src/evidence/sky/ost/02-高架桥上的早茶.mp3) | 83 BPM | 晴昼 |
+| [铜线协奏](src/evidence/sky/ost/03-铜线协奏.mp3) | 88 BPM | 余烬 |
+| [蓝调收发室](src/evidence/sky/ost/04-蓝调收发室.mp3) | 58 BPM | 海雾、子夜 |
+| [雪落在天线上](src/evidence/sky/ost/05-雪落在天线上.mp3) | 66 BPM | 落雪、星夜 |
+
+轮播按开启声音时的天气选第一首。拧动天气台不会切断当前乐句。手选曲目单曲循环。录音版用同一份乐谱单独导出，按独立欣赏的音量制作。另有[角色点名](src/evidence/sky/ost/06-角色点名.mp3)和[图鉴实录](src/evidence/sky/Atlas-view.mp4)。
 
 ## 值得试的四条路
 
@@ -45,7 +62,8 @@
 - `npm run test:cli` 额外使用已安装的真实 CLI 和本机模拟模型。不要把此结果当成真实模型工作的证据。
 - `npm run test:tabs` 在两个标签页里使用同一台本地测试控制器，验证约 20 秒的等待提示、设备近景、跨页答题与晚到的同意。
 - `npm run measure` 测未录屏的 1080p 画面。`npm run measure:soak` 连续走十轮。`npm run measure:native` 加测 1 倍原画。
-- `node tools/profile-reader.mjs` 交替启用和关闭加载页上的预备效果。每次启动全新的 Chrome，去桌边打开三次读片器。供检查首次打开的延迟。
+- `npm run test:atlas` 逐项检查独立图鉴的动作、走位、表情和模型原片。用 `npm run test:weather` 检查天气台和派工全景并测帧，`node tools/check-weather.mjs --photos` 留图，`--film` 录有声演练。
+- `node tools/profile-reader.mjs` 启动两次全新的 Chrome，分别去桌边调阅三次样例，记录到达接收机的耗时和帧间隔。
 - `node tools/measure-p1.mjs --clocks` 单独排查长帧，同时记录浏览器、网页工作线程、服务测试进程和其工作线程的计时。文件名含 `-clocks`，不会覆盖正常成绩。加 `--soak` 可跑十轮。
 - `npm run test:light` 对同一场景两条着色路径做像素对照。`npm run gallery` 汇集已有的实拍与声音，在本机浏览器验证章节和原图。
 - `npm run film` 录制离线演练与游戏声音。`npm run film:pip` 录制皮普带路、试机失败与继续修复。需通过 `FFMPEG_EXE` 指定 ffmpeg，或安装带有 `imageio_ffmpeg` 的 Python。

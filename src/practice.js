@@ -6,7 +6,7 @@ export const exercises=[
   ['repair','修复信标','雾港信标每轮应闪「短、短、长」再熄灭两拍。请检查 signal.js，修复提前重启的问题，验证修改并解释原因。'],
   ['question','米卡追问','检查信标的循环。修改前先问我，是只查原因还是一起修好。'],
   ['fault','试机失败','演练一次没有修好的信标，检查失败后回到米卡的桌上重试。'],
-  ['burst','并行查阅','演练多人同时查阅信标资料，再检查制版线上的工具请求。']
+  ['burst','并行查阅','让六个工位分批查阅信标资料、复核周期与边界，再由米卡申请修复并试机。']
 ]
 export function practice(clock=globalThis){
   let code=seed,test=null,turn=0
@@ -46,16 +46,28 @@ export function practice(clock=globalThis){
       await pause(740)
       const read=make('Read','README.md','Kite')
       const grep=make('Grep','tick','Wisp')
+      let plan,build,patch,boundary
+      if(scenario==='burst'){
+        plan=start('Rover','梳理信标每轮的先后次序')
+        build=start('Forge','核对亮度表的八个位置')
+      }
       update()
       await pause(1680)
       read.status=grep.status='done'
       if(scenario==='burst'){
+        patch=start('Relay','检查下标与取模表达式')
+        boundary=start('Skiff','查验两轮之间的边界')
+        update()
+        await pause(1800)
+        plan('每轮为短、短、长，再熄灭两拍。')
+        build('亮度表共八项。')
         for(let burst=0;burst<5;burst++){
           for(let i=0;i<10;i++)make(i%2?'Read':'Grep',i%2?'signal.js':'cycle',i%2?'Wisp':'Kite','done')
           update()
           await pause(240)
         }
       }
+      patch?.(code===fixed?'已使用亮度表长度。':'下标应按亮度表长度循环。')
       scout(code===fixed?'已随数组长度循环。':'周期与亮度表长度不同。')
       const direct=make('Read','signal.js')
       update()
@@ -63,6 +75,7 @@ export function practice(clock=globalThis){
       direct.status='done'
       review('每轮应有八拍。')
       test=testSignal(code)
+      boundary?.(test.ok?'两轮节拍一致。':'边界处提前重启。')
       make('Test','signal.js','Mica',test.ok?'done':'failed')
       report({status:'merging',children,calls,project:inspect()})
       await pause(1340)

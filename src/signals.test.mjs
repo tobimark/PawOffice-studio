@@ -238,7 +238,7 @@ test('Dispatch, reply and fault have separate cues. Audio is bounded and approva
     constructor(){engine=this;this.currentTime=0;this.sampleRate=1000}
     createBuffer(){return {getChannelData:()=>new Float32Array(6000)}}
     createBufferSource(){return node()}
-    createBiquadFilter(){return {...node(),frequency:{}}}
+    createBiquadFilter(){return {...node(),frequency:{setTargetAtTime(){}},Q:{}}}
     createGain(){return {...node(),gain:{
       setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},
       setTargetAtTime(v){duck.push(v)},cancelScheduledValues(){}
@@ -247,6 +247,8 @@ test('Dispatch, reply and fault have separate cues. Audio is bounded and approva
   }
   const sound=quietRoom()
   sound.unlock()
+  sound.weather(620,0)
+  assert(duck.at(-1)>0)
   sound.event('guide')
   engine.currentTime=.03
   sound.event('ask')

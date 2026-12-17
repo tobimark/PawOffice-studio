@@ -118,8 +118,10 @@ try{
   await page.evaluate(()=>PawReview.play('take','complete',true))
   assert.match(await page.locator('#halo .title').innerText(),/验证通过/)
   await page.locator('#halo [data-op=results]').click()
+  await page.waitForSelector('#kinescope #reader[open]')
   assert.match(await page.locator('#reader footer').innerText(),/回放 · 实测/)
   await page.keyboard.press('Escape')
+  await page.waitForSelector('#halo.near')
   // The actual second recording got both a line number and the tick/beat
   // distinction wrong in prose. Retain the answer beside the local evidence.
   await page.evaluate(()=>PawReview.play('audit','approval',true))
@@ -131,6 +133,7 @@ try{
   assert.doesNotMatch(await page.locator('#reader').innerText(),/待你确认|返回投影台操作|决定是否写入/)
   assert.match(await page.locator('#reader article').innerText(),/第 3 行/)
   await page.keyboard.press('Escape')
+  await page.waitForSelector('#halo.near')
   await page.evaluate(()=>PawReview.play('audit','complete',true))
   await page.locator('#halo [data-op=results]').click()
   await page.waitForSelector('#reader .checked')
@@ -141,6 +144,7 @@ try{
   await page.waitForSelector('#reader .numbered')
   await shot('audit-file')
   await page.keyboard.press('Escape')
+  await page.waitForSelector('#halo.near')
   await page.evaluate(()=>PawReview.fold())
   await page.locator('#lab-interact').click()
   await page.waitForFunction(()=>!document.body.hasAttribute('data-playback')&&document.body.dataset.status==='idle')

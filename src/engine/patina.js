@@ -131,7 +131,7 @@ function age(program){
     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=clamp(roughness + wearLevel*(.187*stains+.142*primer-.34*alloy+.16*(printInk.g-.47)),.225,.94);`)
     .replace('#include <metalnessmap_fragment>',`float metalnessFactor=mix(metalness,.69,wearLevel*alloy);`)
 }
-export function makePatina(){
+export function makePatina(spill){
   const pattern=sheet(),traffic=footTraffic()
   const classes={Hull:.84,Alloy:.69,Enamel:.93,Gunmetal:.8,Belt_Enamel:.91,Belt_Forged:.84,Brass:.79,Armour:.85}
   return (mesh,hero=false)=>{
@@ -146,7 +146,7 @@ export function makePatina(){
     m.onBeforeCompile=program=>{
       program.uniforms.wearLevel={value:strength*(hero?.44:1)}
       age(program)
-      if(floor)plating(program,traffic)
+      if(floor)plating(program,traffic,spill)
     }
     m.customProgramCacheKey=()=>floor?'deck-paint':'flaked-paint'
     m.needsUpdate=true

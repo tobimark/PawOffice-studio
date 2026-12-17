@@ -111,50 +111,35 @@ body[data-shot=body] #pip-guide{top:auto;bottom:18px;max-height:53vh}
 #halo [data-op=question]{padding-inline:12px}
 #halo .seat.waiting{border-color:var(--g);color:var(--g)}
 #halo .seat.failed{border-color:#ff8c76;color:#ffad98}
+/* A channel inside the same 768 x 432 CSS3D tube as the harbour broadcast.
+   The case, clips, power light, knobs and glare are real scene geometry. */
+body.reading #view,body.reading #phosphor *{pointer-events:none!important}
+body.reading #css3d{overflow:clip!important}
+body.reading #css3d #reader,body.reading #css3d #reader *{pointer-events:auto!important}
+body.reading #pip-tip{display:none}
+body.reading #kinescope .scan-glass{opacity:.42}
 #reader{
-  --white:#fff1cc;--gold:#ffbf69;--cyan:#85efdd;--dim:#a1c8cc;
-  --line:#23515b;--surface:#0b1c25;
-  width:min(940px,94vw);height:min(765px,91vh);margin:auto;
-  --bolt:radial-gradient(circle,#423931 0 2px,#a18a69 2px 3px,#fff0c2 3px 4px,transparent 4px);
-  color:var(--dim);border:3px solid #242326;border-radius:14px;padding:12px 16px 16px;
-  background:var(--bolt) 0 0/19px 19px no-repeat,var(--bolt) 100% 0/19px 19px no-repeat,
-    var(--bolt) 0 100%/19px 19px no-repeat,var(--bolt) 100% 100%/19px 19px no-repeat,
-    linear-gradient(112deg,#ddc295,#ffe9bf 21%,#dec59f 63%,#b49873);
-  box-shadow:inset 0 3px #fff3d8,inset 0 -4px #a28461,inset 3px 0 #f6e8c6,inset -3px 0 #a18b71,
-    0 5px #604d43,0 9px #111724,0 0 0 2px #0e131d,0 28px 72px #000b;
-  font:500 clamp(15px,1.04vw,18px)/1.67 "Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.02em;
-  user-select:text;touch-action:pan-y;overflow:hidden
+  --white:#fff0c7;--gold:#ffbf69;--cyan:#83e5d2;--dim:#b3d2d7;--line:#224054;
+  position:absolute;inset:0;padding:17px 22px 14px;display:flex;flex-direction:column;
+  background:radial-gradient(ellipse at 42% 42%,#112b3c,#081624 78%);color:var(--dim);
+  text-shadow:0 0 5px #8adfff30;user-select:text;touch-action:pan-y;
+  font:500 15px/1.53 Consolas,"Microsoft YaHei UI",monospace;letter-spacing:.01em
 }
-#reader[open]{display:flex;flex-direction:column}
-#reader::backdrop{background:#030912ab}
-/* Warm the reading glass over the small startup gradient. No extra layer
-   remains in the room, and the whale and the lettering stay in focus. */
-#load .opening,#reader::backdrop{backdrop-filter:blur(4px)}
-#reader header,#reader nav,#reader footer{display:flex;align-items:center;gap:15px;flex-shrink:0}
-#reader header{padding:1px 14px 12px;color:#312e2e;line-height:1.35;gap:12px}
-#reader header::after{content:'';flex:1;background:repeating-linear-gradient(90deg,#534b42 0 3px,#f9e3b2 3px 5px,transparent 5px 8px);height:12px;max-width:107px}
-#reader header b{font-size:.92em;letter-spacing:.04em}
-#reader header b::before{content:'';display:inline-block;background:#198d76;box-shadow:0 0 0 2px #50473c,inset 0 1px #8dfad7;
-  width:9px;height:9px;margin:0 12px 1px 0;border-radius:50%}
-#reader header small{font-weight:600;color:#584532}
-#reader header button{margin-left:auto;order:1;color:#3e2818;white-space:nowrap;background:#ffc36f;font-size:.84em;
-  border-radius:4px;box-shadow:0 2px #98572f,0 3px 0 2px #563e2e,0 0 0 2px #563e2e,inset 0 2px #ffdfa3}
-#reader header button:is(:hover,:focus-visible){background:#ffdf8d;outline:2px solid #1e312e}
-#reader nav{padding:10px 18px 13px;gap:8px;font-size:.88em;border-radius:6px 6px 0 0;
-  background:linear-gradient(#485861,#28363e);border:3px solid #19252c;border-bottom:1px solid #0a1119}
-#reader nav button{display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;
-  padding:7px clamp(6px,1vw,17px);border-radius:4px;font-weight:600;
-  color:#d5f1e7;box-shadow:inset 0 2px #547074,0 3px #203036,0 3px 0 2px #111e25,0 0 0 2px #172328;
-  background:linear-gradient(130deg,#344d50,#2e454b)}
-#reader nav svg{height:1em;width:1.2em;fill:currentColor;shape-rendering:crispEdges}
-#reader nav [aria-pressed=true]{color:#102a31;background:#8fe0cc;transform:translateY(2px);
-  box-shadow:inset 0 2px #6ebaae,0 0 0 2px #172328,0 -2px 0 2px #142028}
-#reader article{flex:1;overflow:auto;padding:21px 34px 30px;scrollbar-color:#337176 #071d28;overflow-wrap:anywhere;
-  border:5px solid #111c22;box-shadow:inset 0 5px 14px #0006;
-  background:radial-gradient(ellipse at 30% 0,#10353d,var(--surface) 78%)}
+#reader header,#reader nav,#reader footer{display:flex;align-items:center;gap:12px;flex-shrink:0}
+#reader header{color:var(--cyan);font-size:13px;border-bottom:1px dashed #396374;padding-bottom:5px}
+#reader header b{white-space:nowrap}
+#reader header b::before{content:'▣  ';color:var(--gold)}
+#reader header small{font-size:12px}
+#reader header button{margin-left:auto;margin-right:90px;white-space:nowrap;color:var(--gold);padding:2px}
+#reader nav{padding:4px 12px 4px 0;border-top:1px solid #33576a;gap:5px;justify-content:space-between}
+#reader nav button{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:1px 5px;color:#99bec8;font-size:14px}
+#reader nav svg{height:1em;width:1em;fill:currentColor;shape-rendering:crispEdges}
+#reader nav [aria-pressed=true]{color:var(--gold)}
+#reader nav [aria-pressed=true]::before{content:'▸'}
+#reader article{flex:1;overflow:auto;overscroll-behavior:contain;padding:7px 20px 13px 3px;scrollbar-color:#456a7d #0b1c25;scrollbar-width:thin;overflow-wrap:anywhere}
 #reader article:focus{outline:none}
-#reader footer{padding:10px 20px;background:#23333a;border:3px solid #132128;border-top:1px solid #425756;border-radius:0 0 6px 6px;font:500 14px/1.6 Consolas,"Microsoft YaHei UI",monospace;overflow-wrap:anywhere}
-#reader h2{color:var(--white);font-size:1.39em;margin:4px 0 12px;line-height:1.4}
+#reader footer{padding-right:88px;min-height:22px;font-size:11.5px;color:#86aeb9;white-space:normal;overflow-wrap:anywhere;line-height:1.28}
+#reader h2{color:var(--white);font-size:1.3em;margin:3px 44px 7px 0;line-height:1.4}
 #reader h3{color:var(--cyan);font-size:1em;margin:1.4em 0 .4em}
 #reader p{margin:5px 0 13px}
 #reader small{font-size:.85em;color:#aad5ce}
@@ -167,7 +152,7 @@ body[data-shot=body] #pip-guide{top:auto;bottom:18px;max-height:53vh}
 #reader .answer strong,.tube .copy strong{color:#ffe0a2}
 #reader .answer code,.tube .copy code{color:#97efd8;font-family:Consolas,monospace}
 #reader .answer code{background:#1b3d42;padding:1px 5px;border-radius:3px;font-size:.95em}
-#reader .sample-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#reader .sample-head{margin-right:68px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #reader .sample-head h2{margin-bottom:4px}
 #reader .sample-head button{color:var(--cyan);border:1px solid #397479;font-size:.87em}
 #reader .source-code{font-size:1.06em;line-height:2}
@@ -178,15 +163,16 @@ body[data-shot=body] #pip-guide{top:auto;bottom:18px;max-height:53vh}
 #reader .source-code [data-line]::before{width:7.5ch}
 #reader .source-code .plus{background:#15583e7a}
 #reader .source-code .minus{background:#83292c7a}
-#reader .pulses{display:grid;grid-template-columns:repeat(16,1fr);gap:clamp(2px,.4vw,8px)}
-#reader .pulses i{text-align:center;background:#28404b;border-bottom:3px solid #45626d;border-radius:2px;padding:4px 0;
-  font:600 17px/1.25 Consolas,monospace}
-#reader .pulses i.bright{background:#75edd4;color:#082330;border-color:#defef3}
-#reader .pulses i.dim{background:#378377}
-#reader .pulses i.off{color:#ffad85}
-#reader .pulses i.miss{background:#622d32;color:#ffddbd;border-color:#ff9979}
-#reader footer button{margin-left:auto;color:var(--gold);font:600 16px "Microsoft YaHei UI",sans-serif;white-space:nowrap}
-#reader .pulses i:nth-child(8){box-shadow:inset -3px 0 #ffc074}
+#reader .pulses{display:grid;grid-template-columns:repeat(16,1fr);margin:2px 0 4px;background:repeating-linear-gradient(#67c2c214 0 1px,transparent 1px 8px) left 5px/100% 17px no-repeat}
+#reader .pulses i{text-align:center;border-left:1px dotted #35606e;color:#79afbd;font:500 12px/1.1 Consolas,monospace}
+#reader .pulses i:nth-child(9){border-left:1px dashed #ffc074}
+#reader .pulses svg{width:calc(100% + 1px);margin-left:-1px;height:26px;display:block;stroke:#80ffe0;stroke-width:2;fill:none;overflow:visible;filter:drop-shadow(0 0 3px #23ffbf88)}
+#reader .pulses i.bright{color:#aeffed}
+#reader .pulses i.miss{background:linear-gradient(transparent,#f56e4938);color:#ffc096}
+#reader .pulses .miss svg{stroke:#ff946a;filter:drop-shadow(0 0 3px #ff5b3288)}
+#reader article:has(.pulses) h3{margin:5px 0 1px;font-size:13px}
+#reader article:has(.pulses) p{margin:3px 0;font-size:14px}
+#reader footer button{margin-left:auto;padding:0 3px;color:var(--gold);font-size:13px;white-space:nowrap}
 #reader .report{margin:12px 0;padding:8px 15px;border-left:2px solid var(--gold)}
 #reader .report b,#reader li b{color:var(--white)}
 #reader .checked{border-color:var(--cyan);background:#14413969;color:#d9f4e2}
@@ -197,17 +183,10 @@ body[data-shot=body] #pip-guide{top:auto;bottom:18px;max-height:53vh}
 #reader li small{grid-column:1/-1;font-family:Consolas,"Microsoft YaHei UI",monospace}
 #reader ol{list-style:none;padding:0}
 #reader summary{cursor:pointer;padding:9px 0}
-@media(max-width:965px){
-  #reader nav button{gap:5px;padding-inline:9px}
-  #reader nav{padding-inline:10px}
-  #reader header::after{display:none}
-}
-@media(max-width:830px){
+@media(max-width:1000px){
+  #reader{font-size:17px}
+  #reader header,#reader nav button{font-size:15px}
+  #reader header small,#reader footer{font-size:13px}
   #reader nav svg{display:none}
-}
-@media(max-width:760px){
-  #reader nav,#reader header{padding:8px 12px;gap:5px;flex-wrap:wrap}
-  #reader nav button{padding:4px}
-  #reader article{padding:12px 14px}
   #reader li{grid-template-columns:4em 5em 1fr 4em}
 }

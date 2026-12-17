@@ -12,7 +12,7 @@ const hint=s=>'<div class="hint">'+s+'</div>'
 const name=backend=>backend==='archive'?'本地演练':'Claude Code'
 const back=b('back','‹ 全景')
 const picture='<canvas width="192" height="192" aria-label="灯阵预览"></canvas>'
-const audio=['静音','仅操作提示','轻环境音 + 提示']
+const audio=['静音','仅操作提示','完整']
 export {clean,gap,b,btn,section,paw,trace,title,hint,back}
 export function bodyView(ui,locked=false){
   if(locked)return section('<strong>07</strong>　米卡　/　机体',title('米卡在工作中')+hint('本轮结束后可以再换机体。'),back+gap+btn('halo','去投影台 ↗'))
@@ -87,8 +87,8 @@ export function rackView(s,ui,close){
   const locked=busy(s)
   const dirty=p.backend!==s.config.backend||p.model!==s.config.model
   const local=p.backend==='archive'
-  const top='<strong>LINK / 09</strong>　'+(code&&mode==='cal'?'声场与显示':'会话线路')+gap+
-    (code&&(mode==='cal'||ui.confirm)?'':b('cal','校准'))
+  const top='<strong>LINK / 09</strong>　'+(code&&['mix','cal'].includes(mode)?'声场与显示':'会话线路')+gap+
+    (code&&(['cal','mix'].includes(mode)||ui.confirm)?'':b('cal','校准'))
   const base=b('back','‹ 全景')
   const pane=(body,buttons)=>section(top,body,base+gap+buttons)
   const model=p.model||s.defaultModel||'本机默认'
@@ -99,9 +99,14 @@ export function rackView(s,ui,close){
     hint('换线后从初始样例开始，桌上的草稿会保留。')+
     hint(s.source==='rehearsal'?'当前演练副本会随会话结束。':s.source==='controller'?'仅内存测试，未写入磁盘。':'当前记录将清空，已落盘的文件仍保留在本机。'),
     btn('yes','确认换线')+b('no','保留会话'))
+  if(mode==='mix')return pane(b('tune','♫　'+ui.song+'　↻','row')+
+    Object.entries({music:'配乐',port:'环境',cast:'角色'}).map(([k,label])=>{
+      const v=ui.mix[k]
+      return b('level-'+k,'<b>'+label+'</b><span>'+('▰ '.repeat(v/25))+('▱ '.repeat(4-v/25))+'</span><i>'+(v?v+'%':'关')+'</i>','row')
+    }).join('')+hint(ui.audio===2?'点按调一档，满格再按关闭。操作提示独立保留。':'当前'+audio[ui.audio]+'，回校准把声场调到「完整」。'),b('cal','返回校准'))
   if(mode==='cal')return pane(title('监视器校准')+
     b('pixel','像素倍率　'+(ui.pixel===1?'原画':ui.pixel+'×'),'row')+
-    b('mute','声场　'+audio[ui.audio],'row')+
+    '<div class="keyrow">'+b('mute','声场　'+audio[ui.audio],'row')+b('mix','调音　›','row')+'</div>'+
     (s.kind==='code'?b('quiet','皮普　'+(ui.quiet?'只提醒要事':'常规提示')+'　/　H 随时呼叫','row'):'')+
     b('bars','左墙信号　待机 / 彩条 / 节目','row'),b('main','返回线路'))
   if(mode==='model'&&!local)return pane('<div class="keyrow"><b>选择模型</b><input type="search" aria-label="搜索模型" placeholder="检索型号" id="filter"></div><div class="choices"></div>',b('main','返回')+b('prev','◀')+'<span id="count"></span>'+b('next','▶'))

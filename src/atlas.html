@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>角色图鉴 · 潮汐工坊</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="wait" role="status">正在点亮检修台…</div>
+<aside aria-label="角色名册">
+  <header><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h4v6H6zM14 2h4v6h-4zM1 7h3v2h1v4H1zM20 7h3v6h-4V9h1zM9 10h6v2h2v2h2v2h2v5h-6v-1H9v1H3v-5h2v-2h2v-2h2z"/></svg>角色图鉴</header>
+  <div class="serial">PAW OFFICE　/　07</div>
+  <nav id="roster"></nav>
+  <div class="guide">拖动转动　滚轮缩放<br>空格暂停　← → 逐帧</div>
+</aside>
+<main>
+  <section id="bay">
+    <canvas id="turntable" aria-label="可旋转的角色检修台"></canvas>
+    <div id="slate"><span id="code"></span><h1></h1><p id="duty"></p></div>
+    <div id="camera"><button id="reset">归位</button><button id="front">正面</button><button id="side">侧面</button><button id="rear">背面</button><button id="pixel">原画</button><button id="listen" aria-pressed="false">试听</button></div>
+    <div id="bodies" hidden></div>
+  </section>
+  <section id="deck">
+    <div id="transport">
+      <button id="play" aria-label="暂停或播放">Ⅱ</button><button id="again" aria-label="从头播放">↺</button>
+      <button id="prev" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button>
+      <input type="range" min="0" max="90" value="0" id="position" aria-label="动作帧">
+      <output id="time">000 / 090</output><button id="speed">1×</button><button id="loop" aria-pressed="true">循环</button>
+    </div>
+    <div id="panel"><div id="clips"></div><div id="hint"></div></div>
+  </section>
+</main>
+<script>/*APP*/</script>
+</body></html>

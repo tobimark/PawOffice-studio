@@ -219,7 +219,7 @@ test('导航状态优先级高于浏览偏好，逐个工位都可问询且没�
       }
     }
   }
-  const routes=new Set(['room','desk','halo','rack','screen','forge','archive','edit','rover','run','kite','record','tests','results','compose','sample','diff','question','more','crew'])
+  const routes=new Set(['room','desk','halo','rack','screen','sky','forge','archive','edit','rover','run','kite','record','tests','results','compose','sample','diff','question','more','crew'])
   assert(all.every(card=>card.actions.every(([verb])=>routes.has(verb))))
   assert.match(pointAt(job,'pip'),/H/)
   assert.match(pointAt(job,'belt'),/坩埚/)

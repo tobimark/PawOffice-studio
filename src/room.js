@@ -15,13 +15,16 @@ import {views} from './views.js'
 import {station} from './engine/game.js'
 import {hotspots} from './engine/controls.js'
 import {quietRoom} from './sound.js'
+import {barometer} from './barometer.js'
 import {medusa} from './medusa.js'
+import {switchboard} from './switchboard.js'
 import {assistant,stops} from './pip.js'
 import {courier} from './post.js'
 import {guide} from './guide.js'
 import {seatState} from './signals.js'
 import {instrumentsFeed} from './programme.js'
 import {receiver} from './harbour.js'
+import {receiverView} from './receiver-view.js'
 import {extensions,extendFloor} from './staff.js'
 import {active,busy,needsDecision,stationFor,seats} from './roles.js'
 import {rounds,idleWait,acts} from './rounds.js'
@@ -42,13 +45,27 @@ export async function createRoom({pack,onPick,review,onPreference}){
   cabling(stage)
   const fx=lights(stage),swell=makeSwell(stage),project=projection(stage,swell)
   const plant=equipment(stage),panels=instruments(stage),feed=instrumentsFeed(stage,panels),jelly=medusa(stage)
-  const actors=crew(stage),sound=quietRoom(),glass=fittings(stage),broadcast=receiver()
+  let prefs
+  if(!review)try{prefs=localStorage}catch{}
+  const actors=crew(stage),sound=quietRoom(prefs),glass=fittings(stage),broadcast=receiver()
+  const weather=barometer(stage,sound,review)
+  const tube=receiverView(stage,sound)
+  const board=switchboard(stage)
   const belt=freight(stage,plant)
-  const captain=walkway(stage,actors.roots[0])
+  const captain=walkway(stage,actors.roots[0],()=>sound.prop('boot'))
   const staff=extensions(stage),body=wardrobe(stage)
   const pip=assistant(stage,actors.roots[0].getObjectByName('Mica'))
   const post=courier(stage.pip)
-  const voice=speech(stage,{...staff.marks,Mica:body.marks,pip:[stage.pip]})
+  const marks={...staff.marks,Mica:body.marks,pip:[stage.pip],Skiff:[stage.obj('SkiffBody')],Wisp:[stage.obj('Wisp')]}
+  const voice=speech(stage,marks,id=>sound.speak(id,'line'))
+  const sources=Object.entries(marks),ear=new T.Vector3()
+  function locate(pan){
+    for(const [id,nodes] of sources){
+      if(!nodes[0])continue
+      ear.setFromMatrixPosition(nodes[0].matrixWorld).project(camera)
+      pan[id]=Number.isFinite(ear.x)&&ear.z<1?T.MathUtils.clamp(ear.x,-.84,.84):0
+    }
+  }
   const helper=guide(stage,pip,{navigate:onPick,sound,voice,onPreference})
   const bird=stage.resources.Rivet.scene
   bird.scale.setScalar(.32)
@@ -73,6 +90,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   const s={},pose=Object.create(s)
   const game=station(s,sound.event,(k,d)=>frame.aim(k,d))
   const frame=framing(stage,canvas,s)
+  s.muted=!sound.mode
   game.shot('room',0)
   let job={status:'idle',children:[]},wall=null,since=0,wheel=-1,last=null
   let performing=false,cued=false
@@ -92,7 +110,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
     say:(id,line,seconds)=>voice.say(id,line,s.t,seconds),
     quiet:voice.hush,
     emote(id,name){
-      if(id==='Kite'&&name==='drum')sound.event('drum')
+      if(name!=='return')sound.speak(id,name)
       if(name==='wave'&&crewIds.includes(id))s.wave[crewIds.indexOf(id)]=s.t
       if(id==='Mica')body.emote(name)
       else if(id==='pip'&&name==='flip')pip.greet(s)
@@ -102,6 +120,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   review?.setup({shots,stops,frame,staff,body,stage,sound,acts,perform:friends.manual})
   let reading=0,drawing=false,checking=false,drawAt=0,checkAt=0
   let dispatchAt=-20,dispatchTo,reportAt=-20
+  const queue=[]
   function update(snapshot,restore=false){
     const {status,attempt,design,published}=snapshot
     const code=snapshot.kind==='code'
@@ -111,9 +130,14 @@ export async function createRoom({pack,onPick,review,onPreference}){
     const change=newTurn||job.status!==status
     if(newTurn)performing=false
     const running=role=>busy(snapshot)&&seatState(snapshot,role)==='running'
-    const started=snapshot.children.find(c=>c.role&&c.status==='running'&&
-      !job.children.some(old=>old.id===c.id&&old.status==='running'))
-    const returned=code&&snapshot.children.find(c=>c.role&&c.status==='done'&&job.children.some(old=>old.id===c.id&&old.status==='running'))
+    if(newTurn||restore||!active(snapshot)){
+      queue.length=0;dispatchAt=reportAt=-20;dispatchTo=null
+    }
+    const starts=snapshot.children.filter(c=>stationFor(c.role)&&c.status==='running'&&
+      (newTurn||!job.children.some(old=>old.id===c.id&&old.status==='running')))
+    const [started]=starts
+    const reports=code&&!newTurn?snapshot.children.filter(c=>stationFor(c.role)&&c.status==='done'&&job.children.some(old=>old.id===c.id&&old.status==='running')):[]
+    const [returned]=reports
     const nextDraw=running('Relay'),nextCheck=running('Skiff')
     const startDraw=nextDraw&&(!drawing||newTurn)
     const startCheck=nextCheck&&(!checking||newTurn)
@@ -125,6 +149,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
     staff.update(snapshot,restore)
     sound.update(snapshot,restore)
     jelly.sync(snapshot)
+    board.update(snapshot,restore)
     drawing=nextDraw
     checking=nextCheck
     job=snapshot
@@ -150,13 +175,15 @@ export async function createRoom({pack,onPick,review,onPreference}){
     }
     if(code){
       if(change&&status==='planning')voice.say('Mica',snapshot.replay?'这是当时的委托。':snapshot.source==='rehearsal'?'本地演练开始。':'收到。我来接手。',s.t,2.4)
-      if(started&&stationFor(started.role)){
-        dispatchAt=s.t;dispatchTo=started.role
-        voice.say(started.role,'收到，'+started.description.slice(0,19)+(started.description.length>19?'…':'。'),s.t,2.6)
+      if(started&&active(job)){
+        queue.push(...starts.map(c=>({id:c.id,role:c.role})))
+        if(starts.length>1)voice.say('Mica',starts.length===2?starts.map(c=>stationFor(c.role).label).join('、')+'，分头行动。':starts.length+' 个工位接到分工了。',s.t,2.25)
+        else voice.say(started.role,'收到，'+started.description.slice(0,19)+(started.description.length>19?'…':'。'),s.t,2.6)
       }
       if(returned){
         reportAt=s.t
-        voice.say(returned.role,'米卡，我把结果传回来了。',s.t,2.2)
+        if(reports.length>1)voice.say('Mica','收到 '+reports.length+' 份回报。',s.t,2.2)
+        else voice.say(returned.role,'米卡，我把结果传回来了。',s.t,2.2)
       }
       if(needsDecision(job))voice.hush()
       if(change&&status==='complete'){
@@ -189,6 +216,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
     // Let the lid settle onto its rear hinge stops as the room wakes.
     glass.lid.rotation.x=-Math.PI/18+.92*(1-rise(s.t,0,1.22))-.027*Math.sin(13*(s.t-1.22))*Math.exp(-5*Math.abs(s.t-1.22))
     game.tick(dt)
+    weather.tick(dt,review?.locked)
     const age=s.t-since,status=job.status
     const ready=s.shot==='room'&&idleReady()&&(frame.settled||follow||!!s.breaks?.visit)
     if(queued&&ready){
@@ -239,6 +267,11 @@ export async function createRoom({pack,onPick,review,onPreference}){
     }else pose.hover=s.hover
     if(status==='merging'&&age<1.38)pose.phase='review'
     if(job.kind==='code'){
+      while(queue.length&&s.t-dispatchAt>1.02){
+        const {id,role}=queue.shift()
+        if(!job.children.some(c=>c.id===id&&c.status==='running'))continue
+        dispatchAt=s.t;dispatchTo=role
+      }
       const dispatch=s.t-dispatchAt
       pose.phase=needsDecision(job)?'review':active(job)?'work':'rest'
       pose.assignment=dispatch<1.8&&active(job)?dispatchTo:null
@@ -296,6 +329,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
     body.tick(dt,job,s)
     staff.tick(s,dt)
     jelly.tick(s.t,frame.name==='halo',dt)
+    board.tick(dt,frame.name==='room'&&!tube.active,frame.settled)
     fx.rotor.intensity=frame.name==='rack'?2.55:1.28+.47*s.load
     fx.table.intensity=(needsDecision(job)||active(job)?3.12:1.13)*(1+.087*Math.sin(s.t*1.8))*(review?.light??1)
     fx.table.color.set(needsDecision(job)?0xffac37:status==='failed'?0xff624c:0x42c9fc)
@@ -314,15 +348,18 @@ export async function createRoom({pack,onPick,review,onPreference}){
     }
     frame.orbit.enabled=!review?.locked&&!['desk','rack','halo','body'].includes(frame.name)
   }
-  function draw(){
+  function draw(dt=0){
+    tube.before(dt)
     // Commit the instrument and receiver frames before WebGL samples the
     // textures. The inherited panels also draw their own test pattern at 9 Hz.
     plant.draw(s)
     feed(s,job,wall)
     if(job.kind==='code')broadcast(s,job)
     stage.draw(s.t)
-    glass.draw(frame.name,frame.settled,s.t)
-    voice.tick(s,frame.settled&&!helper.talking)
+    sound.tick(s,tube.active?'screen':frame.name,job.status,!pip.flight.settled,locate)
+    glass.draw(tube.active?'screen':frame.name,frame.settled&&!tube.active,s.t)
+    voice.tick(s,!tube.active&&frame.settled&&!helper.talking)
+    tube.after()
   }
   await report(.57,'接通工作台')
   simulate(0)
@@ -339,6 +376,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   hot.targets.splice(0,hot.targets.length,...hot.targets.filter(n=>n!==bird))
   body.attach(hot)
   glass.attach(hot)
+  weather.attach(hot)
   post.attach(hot)
   staff.attach(hot)
   hot.targets.push(jelly.hood)
@@ -354,14 +392,18 @@ export async function createRoom({pack,onPick,review,onPreference}){
   }
   function unlock(){if(!s.muted)sound.unlock()}
   function pick(key){
-    if(!frame.settled)return
+    if(!frame.settled||tube.active)return
     if(helper.manual)helper.prompt(false)
     if(!key)return onPick('back')
+    if(['weather','auto','fold'].includes(key)){
+      if(frame.name!=='sky')return onPick('sky')
+      return weather.turn(key)
+    }
     const actor=crewIds.indexOf(key)
     if(actor>=0||stationFor(key)){
       friends.manual(key,'wave')
       voice.say(key,null,s.t)
-      sound.event('hero',actor)
+      sound.event('hero',key)
     }
     if(['arm','belt'].includes(key)&&frame.name!=='forge')return onPick('forge')
     if(key==='belt'){
@@ -388,6 +430,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       return
     }
     if(key==='whale')game.act('whale')
+    if(key==='halo'&&jelly.hood.visible)sound.event('bell')
     const aliases={lever:'halo',next:'halo',table:'halo',enter:'edit',wheel:'run',dye0:'edit',dye1:'edit',dye2:'edit'}
     onPick(aliases[key]||key)
   }
@@ -419,7 +462,13 @@ export async function createRoom({pack,onPick,review,onPreference}){
     hover=e.buttons?null:e
   })
   canvas.addEventListener('pointerleave',()=>{hover=null;s.hover='';helper.hover('');canvas.classList.remove('hit')})
-  canvas.addEventListener('wheel',()=>helper.interrupt(),{passive:true})
+  let lastWheel=-1
+  canvas.addEventListener('wheel',e=>{
+    helper.interrupt()
+    if(frame.name!=='sky'||!frame.settled||e.ctrlKey||hot.test(e.clientX,e.clientY)!=='weather')return
+    e.preventDefault();e.stopImmediatePropagation()
+    if(s.t-lastWheel>.22&&e.deltaY){weather.turn('weather',Math.sign(e.deltaY));lastWheel=s.t}
+  },{capture:true,passive:false})
   window.addEventListener('pointerup',e=>{
     const click=press
     press=null
@@ -440,9 +489,9 @@ export async function createRoom({pack,onPick,review,onPreference}){
     last=time
     const n=Math.max(1,Math.ceil(dt*30))
     for(let i=0;i<n;i++)simulate(dt/n)
-    draw()
+    draw(elapsed)
     review?.sample({time,sceneTime:s.t,camera,frame,stage,clock:s,flight:pip.flight,gl:renderer.info.render})
-    if(hover&&!press&&frame.settled&&s.t-hoverTime>.06){
+    if(!tube.active&&hover&&!press&&frame.settled&&s.t-hoverTime>.06){
       s.hover=hot.test(hover.clientX,hover.clientY)
       if(hover.pointerType!=='touch')helper.hover(s.hover,hover.clientX,hover.clientY)
       glass.rack.classList.toggle('approach',['rack','KeyHost','KeyModel','KeyPatch'].includes(s.hover))
@@ -454,8 +503,8 @@ export async function createRoom({pack,onPick,review,onPreference}){
   })
   return {
     update,
-    helper,
-    glass, get settled(){return frame.settled},
+    helper,weather,tube,
+    glass, get settled(){return frame.settled&&!tube.active},
     say(id,text){voice.say(id,text,s.t)},
     tap(key){glass.tap(key,s.t);sound.event('clack')},
     aim(name,duration=1.08){
@@ -487,6 +536,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       friends.manual(id)
     },
     pixel(){s.pixel=s.pixel%3+1;frame.resize();return s.pixel},
+    sound,
     audio(mute=false){const mode=mute?sound.mute():sound.cycle();s.muted=!mode;return mode},
     body,
     get available(){return !performing&&Math.abs(actors.roots[0].getObjectByName('Mica').position.z-10.32)<.03},

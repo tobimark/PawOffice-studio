@@ -1,4 +1,5 @@
 import {page,models,file,hash} from './src/page.mjs'
+import {atlas} from './src/atlas.mjs'
 import {mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {seats} from './src/roles.js'
 import {shells} from './src/shells.js'
@@ -24,10 +25,12 @@ for(const [name,path] of Object.entries(models)){
   assert(name==='Aerial'||files['src/'+path+'.blend'],name)
 }
 const html=await page(true)
+const characterAtlas=await atlas()
 const version=JSON.parse(read('package.json')).version
-const catalog={version,stage:'P1',models,seats,shells,release:hash(html),files}
+const catalog={version,stage:'P1',models,seats,shells,release:hash(html),atlas:hash(characterAtlas),files}
 mkdirSync(file('evidence/'),{recursive:true})
 writeFileSync(file('../Workshop.html'),html)
+writeFileSync(file('../Character-Atlas.html'),characterAtlas)
 writeFileSync(file('../catalog.json'),JSON.stringify(catalog,null,2)+'\n')
 console.log(Object.keys(models).length,'runtime assets ·',paths.length,'source files ·',catalog.release.slice(0,12))
 

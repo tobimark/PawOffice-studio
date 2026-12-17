@@ -31,7 +31,7 @@ const shortcuts={
   lever:'halo',table:'halo',next:'halo',arm:'forge',belt:'forge',wheel:'run',read:'archive',enter:'edit',
   dye0:'edit',dye1:'edit',dye2:'edit',KeyPatch:'rack',KeyHost:'rack',KeyModel:'rack',SendKey:'desk'
 }
-const places={pip:'皮普 · 问路或看进度　H',halo:'中央投影台 · 看分工',rack:'机架 · 模型与声场',sky:'窗外的雾港',screen:'左墙 · 接收机',
+const places={pip:'皮普 · 问路或看进度　H',halo:'中央投影台 · 看分工',rack:'机架 · 模型与声场',sky:'雾港 · 窗边天气台　V',weather:'转动天气拨轮　L / 滚轮',auto:'手动 / 自动轮换　A',fold:'收放天气台　Z',screen:'左墙 · 接收机',
   body:'机体架',lamp:'开关台灯',cookie:'蘸块饼干',rook:'铆钉 · 打个招呼',whale:'听鲸歌'}
 export function pointAt(job,key){
   const k=key==='letter'?(needsDecision(job)?'halo':'desk'):shortcuts[key]||key
@@ -95,7 +95,7 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
   if(place==='screen')return card('place','screen',t?.actual?.length?
     '下方的短线指向当前拍，红格是错拍。'+firstMiss(t):'左墙接收机。试机后，这里会按实际节拍播放信标。',t?tests:desk,room,help)
   if(place==='rack'&&confirm==='configure')return card('place','rack','换线会结束当前会话。要沿用原会话，点「保留会话」。',room,help)
-  if(place==='rack')return card('place','rack',mode==='cal'?'点声场调声音，点我的名字可选「只提醒要事」。按 H 还是能叫到我。':
+  if(place==='rack')return card('place','rack',mode==='cal'?'点声场换模式。「调音」可以分别调配乐、环境和角色。点我的名字可选「只提醒要事」。':
     active(job)?'工作中不能换线路。点右上角「校准」可以调声音。':
     job.source==='rehearsal'?'当前是本地演练，不会调用模型。点右上角「校准」调声音和像素。':
     '这里选整个会话的线路，子任务跟随米卡。点右上角「校准」调声音。',desk,room,help)
@@ -118,7 +118,8 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
     if(job.status==='failed')return card('place','halo','先看本轮未完成的原因，核对已发生的操作。想重试就去调整委托。',record,desk,help)
     if(job.status==='cancelled')return card('place','halo',job.started?'这轮已停止。已完成的操作保留在记录里。':'这次没有发送，回桌边还能修改委托。',desk,record,room)
   }
-  if(place==='sky'||place==='duo'||place==='body'||place==='port'||place==='starboard')return card('place','home',
+  if(place==='sky')return card('place','home','点圆钮或滚轮换天气，L 也可以。下方拨杆切换两分钟自动轮换，按 A 也行。拉橙色把手或按 Z 收放。V 回全景。',room,help)
+  if(place==='duo'||place==='body'||place==='port'||place==='starboard')return card('place','home',
     place==='body'?'点名字给米卡换机体，再试试「打招呼」。':'想回去时按 Esc，或点「回全景」。需要我时按 H。',room,desk,help)
 }
 export function guidance(job,{lost=false,more=false,manual=false,place='room',slow=false,mode,confirm}={}){
@@ -153,7 +154,7 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   if(more==='crew')return card('crew','home','工位灯亮起表示接到了任务。设备也会响应其他伙伴的操作。',
     ...seats.filter(s=>s.shot!==place).map(s=>[s.shot,s.label+' · '+s.duty]),help)
   if(more)return card('help','home','选一处，跟我走。到站按 H 可以查用法。',
-    ...[desk,['halo','投影台 · 分工'],['rack','机架 · 模型与声场'],['forge','看装配线'],['screen','看接收机'],crew,room].filter(a=>a[0]!==place))
+    ...[desk,['halo','投影台 · 分工'],['rack','机架 · 模型与声场'],['forge','看装配线'],['screen','看接收机'],['sky','窗边天气台 · V'],crew,room].filter(a=>a[0]!==place))
   if(manual){
     const focus=explainPlace(job,place,{mode,confirm})
     if(focus)return focus

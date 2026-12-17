@@ -194,7 +194,7 @@ try{
   assert.match(await p.locator('#halo .top').innerText(),/第 2 轮/)
   await choose();await status('working')
   await shot('21-workers',2900)
-  await hit('back')
+  assert.equal(await p.locator('body').getAttribute('data-shot'),'room')
   await status('approval');await land('halo')
   await mica()
   await shot('22-second',440)

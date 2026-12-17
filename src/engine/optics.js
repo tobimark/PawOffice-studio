@@ -112,5 +112,5 @@ export function optics(renderer,source){
     renderer.setRenderTarget(null)
     blit.render(renderer)
   }
-  return {rt,focus,weight,fade,size,draw}
+  return {rt,focus,weight,fade,size,draw,tone:uniforms.tone.value}
 }

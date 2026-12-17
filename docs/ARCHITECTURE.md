@@ -5,8 +5,11 @@
 1. `src/page.mjs` 用 Rolldown 打包浏览器端，异步压缩 `src/assets` 内的 24 个 GLB，按输入顺序和照明表、样式、授权文本一同嵌入 HTML。`bundlePages` 在服务启动时只打包一次，按需生成的演练始终使用同版资产和普通离线入口，不包含评审室或实测片段。`build.mjs` 固定入口、路径排序与压缩参数，生成 `Workshop.html` 和 `catalog.json`。清单还覆盖 Blender 源文件、调色板、项目开发工具和锁文件。`tools/catalog-check.mjs` 按字节核对并重新打包对照。演练可以从本地文件启动。
 2. `src/server.mjs` 默认只监听 `127.0.0.1` 上的随机端口。检查 Host，POST 要求相同的 Origin 和 JSON。网页不开放任意文件服务。`GET /events` 首条是 `restore`，以后是带版本号的完整显示状态。`POST /command` 携带当前序号、必要的轮次 ID 和请求 ID。过期操作返回 409。浏览器中断后只恢复状态，决定不能重新发送。
 3. `src/workshop.js` 持有唯一的轮次控制器。只有它可以处理批准、问答、停止和最终判定。`src/claude.mjs` 创建独立样例并承接 CLI。`src/practice.js` 在内存运行明确标注的脚本。两者向同一控制器交付观察或请求。模型桩仅由测试入口注入。原生协议、退出条件和核验见 [运行时](AGENT_RUNTIME.md)。
-4. `src/client.js` 将快照投给房间，管理用户意图、表单草稿和回到原机位。`src/terminal.js` 负责投影台、主桌和读片器。`src/displays.js` 复用右墙和机体架。`src/glass.js` 将 CSS3D 设备面绑定到三维空间。镜头停稳才允许触发。读片器是独立的原生 dialog。代码文本经转义。
+4. `src/client.js` 将快照投给房间，管理用户意图、表单草稿和回到原机位。`src/terminal.js` 负责投影台、主桌和接收机的资料频道。`src/displays.js` 复用右墙和机体架。`src/glass.js` 将 CSS3D 设备面绑定到三维空间。镜头停稳才允许触发。`src/receiver-view.js` 临时借用渲染相机对准左墙 CRT，资料频道挂到现有 CSS3D 管面内。轨道和表单各保留原状态。代码文本经转义。
 5. `src/room.js` 在相同的场景中驱动表演。`src/signals.js` 保留最近的调用标识和状态，计算本次新增的动作，恢复快照时不重播。`src/directions.js` 选择皮普可以解释的事实与目的地，`src/guide.js` 决定时机，`src/pip.js` 驱动飞行。`src/post.js` 在皮普滑橇下安装带摆动的三维夹具，四张像素纸件只读取状态，点击解析为前往书桌或投影台。`src/speech.js` 负责所有场内对白。`src/cast.js`、`staff.js`、`walkway.js`、`rounds.js` 分管角色姿势、工位、主角和空闲访问。`src/programme.js`、`harbour.js`、`freight.js`、`sound.js` 分管仪器、接收机、输送与声音。
+6. `src/switchboard.js` 用任务标识、轮次、岗位和子任务状态管理六条光路。恢复快照会保留运行中的低亮线路，已送回的消息不重播。主会话的读写活动仍然只触发仪器。
+7. `src/climate.js` 保存八档参数和过渡权重。`src/barometer.js` 绑定窗框上的旋钮、拉手和自动开关。`src/engine/daylight.js` 同步远景、降水、雾、环境光、镜头和声场。
+8. `src/atlas.mjs` 为独立图鉴内嵌同一批模型。检修台复用工作室的动作驱动，原片和表情使用克隆骨架隔离采样。图鉴只播放本地动作，既没有会话通道也没有任务接口。
 6. `src/engine` 保留底层场景、着色、机器与交互射线。`#lamp`、`#line` 是旧灯阵回归路径。`team.mjs` 的旧分工序列只适用于灯阵。真实信标工作不能依赖旧计时器推进。改动画先看 `room.js` 如何向引擎投射姿态，避免同时修改两套时钟。
 
 ## 数据流隔离
@@ -39,7 +42,7 @@
 - `node tools/profile-frames.mjs` 使用仅在评审室 `#profile` 开放的计时。每五帧以 [EXT_disjoint_timer_query_webgl2](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) 异步采样 GPU，保留支持情况及失效计数。CPU 包含模拟、上传与绘制提交，两个时长可重叠。`#profile` 不是性能验收入口。
 - `node tools/profile-start.mjs --p1-first` 提取本地 `studio-07` 标签下的发布页并对照首次操作。`node tools/profile-freight.mjs` 跟踪首批货物经过前后的 WebGL 编译。浏览器初始化时预备音频与首件货物的着色程序，声音在有效手势前不会接到输出。
 - `npm run test:light` 用同一时刻和同一个 GL 上下文，依次绘制原始路径、仅开启天空和灯光优化、加上房间深度层。比较整个帧缓冲的 RGBA 和几何计数。深度层必须逐字节保持颜色与透明度，并单独核算绘制与三角形。检查全景、各工位、密集工作和原画像素，不含 CSS 设备与字幕。
-- `node tools/profile-reader.mjs` 单独测 CSS 读片器。四次冷启动的次序为关闭准备、保留、保留、关闭。只改加载页鲸鱼背后的 4 像素虚化，正式读片器每次都检查虚化仍在。`windows` 给出每次点击前 22 毫秒至其后 550 毫秒内最长的帧间隔及位置，不等同于输入延迟。
+- `node tools/profile-reader.mjs` 单独测接收机。两次冷启动各看三次项目文件。`arrivalMs` 包含 640 毫秒的镜头运动，`windows` 给出每次点击前 22 毫秒至其后 1050 毫秒内最长的帧间隔及位置。
 
 ## 修改路线
 

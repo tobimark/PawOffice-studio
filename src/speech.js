@@ -9,7 +9,7 @@ const lines={
   Kite:['阿卷','#a95127','两张叠在一起，比一比。'],
   Wisp:['夜频','#3b5884','要查旧灯谱？跟我来。']
 }
-export function speech({camera,obj},extra){
+export function speech({camera,obj},extra,speak){
   const bubble=document.createElement('div')
   bubble.id='voice'
   bubble.hidden=true
@@ -19,7 +19,7 @@ export function speech({camera,obj},extra){
   document.body.append(bubble)
   const marks={...extra,Skiff:[obj('SkiffBody')],Wisp:[obj('Wisp')]}
   const p=new Vector3(),tmp=new Vector3()
-  let who='',born=-1,until=-1,w=0,h=0
+  let sounded=false,who='',born=-1,until=-1,w=0,h=0
   function hush(){who='';bubble.hidden=true}
   function say(id,text,t,duration=3.45){
     if(!marks[id])return
@@ -27,7 +27,7 @@ export function speech({camera,obj},extra){
     name.textContent=label
     line.textContent=text||defaultLine
     bubble.style.setProperty('--speaker',ink)
-    who=id;born=t;until=t+duration
+    sounded=false;who=id;born=t;until=t+duration
     w=h=0
   }
   window.addEventListener('resize',()=>{w=0})
@@ -45,6 +45,7 @@ export function speech({camera,obj},extra){
     p.project(camera)
     if(p.z>1||p.z< -1||Math.abs(p.x)>.96||Math.abs(p.y)>.96){bubble.hidden=true;return}
     const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2
+    if(!sounded){sounded=true;speak?.(who)}
     bubble.hidden=false
     if(!w){w=bubble.offsetWidth;h=bubble.offsetHeight}
     const bias=who==='Mica'?.58:who==='Relay'?.22:p.x>0?.68:.32

@@ -7,6 +7,7 @@ export function makeCRT({scene,camera}){
   const renderer=new CSS3DRenderer()
   const layer=renderer.domElement
   layer.id='css3d'
+  layer.style.overflow='clip'
   const view=document.getElementById('view')
   view.before(layer)
   const sheet=new T.Scene(),dom=document.createElement('div')
@@ -18,6 +19,7 @@ export function makeCRT({scene,camera}){
   dom.append(picture)
   const blank=document.createElement('div')
   blank.style.cssText='position:absolute;inset:0;background:repeating-linear-gradient(#04122b18 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 35%,#04091483 114%),linear-gradient(123deg,#bce3f215 0%,transparent 34%,#ffffff07 35%,transparent 61%);box-shadow:inset 0 0 26px 8px #000b'
+  blank.className='scan-glass'
   dom.append(blank)
   const display=new CSS3DObject(dom)
   display.position.set(-4.563,2.596,-1.194)

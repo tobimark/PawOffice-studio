@@ -5,7 +5,7 @@ export {guidance} from './directions.js'
 
 const logo='<svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="6" fill="#15242a"/><path fill="currentColor" d="M5 10h4v6H5zm6-5h4v7h-4zm6 0h4v7h-4zm6 5h4v6h-4zm-10 9v-4h6v4h4v7H9v-7z"/></svg>'
 const lenses=new Set(['record','tests','results','sample','diff','question'])
-const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite',...lenses])
+const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite','sky',...lenses])
 const navTarget={compose:'desk'}
 // A quiet signal for people doing other work in the browser. Update from
 // snapshots, even when a background tab is not receiving animation frames.
@@ -187,7 +187,7 @@ export function guide(stage,pip,{navigate,sound,voice,onPreference}){
     sound.event('guide')
     // Expose an escort, never an approval. A fresh gate supersedes the
     // pending journey. Any deliberate camera input cancels this automatic leg.
-    if(needsDecision(job)||key==='room'||lenses.has(key)||place===(navTarget[key]||key)||lost){
+    if(needsDecision(job)||key==='room'||key==='sky'||lenses.has(key)||place===(navTarget[key]||key)||lost){
       arrived=spotlight=null
       navigate(key);refresh();return
     }

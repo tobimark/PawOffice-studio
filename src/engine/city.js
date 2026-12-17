@@ -31,6 +31,8 @@ varying vec3 vInk;
 varying vec3 world;
 varying vec2 coords;
 uniform sampler2D signs;
+uniform vec4 portLight;
+uniform float seaFog,clock;
 void main(){
   vec3 c=vInk;
   if(coords.x>0.)c*=texture2D(signs,coords).rgb;
@@ -59,6 +61,18 @@ void main(){
   c+=vec3(.106,.021,.036)*max(0.,1.28-dot(right,right)*.149);
   c+=vec3(.014,.095,.123)*max(0.,1.02-dot(left,left)*.222);
   c+=vec3(.133,.078,.061)*smoothstep(1.3,4.6,-world.x)*port;
+  // Light scatters at distance. Keep the near train and neon distinct
+  // from the skyline, even when the lower harbour fills up with fog.
+  float bank=smoothstep(3.,32.,-world.y);
+  float veil=bank*portLight.a;
+  c=mix(c,portLight.rgb,veil*.84);
+  c+=portLight.rgb*portLight.a*(.035+.053*silver);
+  if(seaFog>.0){
+    float height=1.6+.64*sin(world.z*.31-clock*.21)+.52*sin(world.y*.49+clock*.12);
+    float basin=1.-smoothstep(height-2.8,height+3.1,world.x);
+    float vapour=(.2+.67*basin)*smoothstep(2.4,14.,-world.y);
+    c=mix(c,portLight.rgb,seaFog*vapour);
+  }
   gl_FragColor=vec4(c,1.);
 }`
 
@@ -591,7 +605,7 @@ function airTraffic(root,ink,bloom){
 }
 
 export function makeCity(stage){
-  const rain=weather(stage.scene)
+  const precipitation=weather(stage)
   const root=new T.Group()
   root.name='Mist Harbour'
   root.position.y=.36
@@ -604,9 +618,9 @@ export function makeCity(stage){
     return g
   }
   const {atlas,rects}=signs()
-  const ink=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms:{signs:{value:atlas}}})
+  const ink=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms:{signs:{value:atlas},portLight:stage.climate.port,seaFog:stage.climate.fog,clock:stage.climate.clock}})
   const lights=district(root,ink,rects)
   const train=line(root,ink,rects,bloom)
   const fly=airTraffic(root,ink,bloom)
-  return s=>{train(s);fly(s);lights(s);rain(s)}
+  return s=>{train(s);fly(s);lights(s);precipitation()}
 }

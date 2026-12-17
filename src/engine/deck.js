@@ -67,6 +67,7 @@ export function footTraffic(){
 const code=`
   varying vec3 vPlate;
   uniform sampler2D dirt;
+  uniform vec3 spill;
   vec3 sheen(vec3 emitter,vec3 col,float spread,vec3 ray){
     vec3 dst=emitter-vPlate;
     float at=max(.0,dot(dst,ray));
@@ -75,7 +76,8 @@ const code=`
     return col*gain*gain;
   }
 `
-export function plating(shader,map){
+export function plating(shader,map,spill){
+  shader.uniforms.spill=spill
   shader.uniforms.dirt={value:map}
   shader.vertexShader='varying vec3 vPlate;\n'+shader.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
@@ -103,6 +105,13 @@ export function plating(shader,map){
     float under=.13+pat.r*.87;
     outgoingLight*=mix(.694,.467+.33*track, isFloor);
     outgoingLight+=isFloor*(.122+.944*damp)*gleam;
+    // Light through the broad rear port. Project its mullions diagonally
+    // onto the worn floor so the bright bands break at benches and shadows.
+    float z=vPlate.z+1.94;
+    float x=vPlate.x-z*.31+printInk.r*.04;
+    float beam=(1.-smoothstep(3.14,3.8,abs(x)))*smoothstep(.2,1.8,z)*(1.-smoothstep(4.,11.1,z));
+    beam*=.34+.66*smoothstep(.02,.13,abs(fract((x+.08)/1.814)-.5));
+    outgoingLight+=isFloor*spill*(.57*gleam.b+beam*(.062+.17*damp+.06*printInk.r));
     outgoingLight*=mix(1.,under,isFloor);
     #include <opaque_fragment>
     `)

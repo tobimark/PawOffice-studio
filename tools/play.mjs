@@ -195,6 +195,7 @@ try{
     await linger(1800)
     await guide('diff')
   }else await hit('diff')
+  await choose('#kinescope #reader[open]')
   await shot('12-diff',430)
   await linger(1800)
   await key('Escape')

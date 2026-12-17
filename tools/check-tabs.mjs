@@ -111,9 +111,9 @@ try{
   await hit(a,'approve')
   await expect('working')
   assert.equal(turns,1)
-  // Stay at the projection after approving, then choose to see the room.
-  await see(a,'#halo.near .seat')
-  await hit(a,'back')
+  // Only the dispatching tab follows the confirmed brief.
+  await see(a,'body[data-shot=room]')
+  await see(b,'body[data-shot=run]')
   await see(a,'#voice:has-text("还没收到新回报")')
   const elapsed=ms()-data.sequence.find(e=>e.state==='working').ms
   assert(elapsed>=19000)
