@@ -7,7 +7,7 @@ import {strict as assert} from 'node:assert'
 
 const tmp=file('../.cache/check-light.html')
 mkdirSync(file('../.cache/'),{recursive:true})
-const dir=file('evidence/p1/shading/')
+const dir=file('evidence/p2/shading/')
 mkdirSync(dir,{recursive:true})
 writeFileSync(tmp,await page(true,{lab:true}))
 const chrome=await chromium.launch({channel:'chrome',headless:true})

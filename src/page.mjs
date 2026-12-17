@@ -62,7 +62,7 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
     script=output[0].code
   }finally{await bundle.close()}
   const template=read('./engine/index.html')
-  const style=read('./engine/style.css')+read('panel.css')+read('terminal.css')
+  const style=read('./engine/style.css')+read('panel.css')+read('terminal.css')+read('desk.css')
   const labStyle=lab?read('lab.css'):''
   let instrumentation=''
   if(lab){

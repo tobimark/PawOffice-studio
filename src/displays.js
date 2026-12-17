@@ -14,7 +14,8 @@ const back=b('back','‹ 全景')
 const picture='<canvas width="192" height="192" aria-label="灯阵预览"></canvas>'
 const audio=['静音','仅操作提示','轻环境音 + 提示']
 export {clean,gap,b,btn,section,paw,trace,title,hint,back}
-export function bodyView(ui){
+export function bodyView(ui,locked=false){
+  if(locked)return section('<strong>07</strong>　米卡　/　机体',title('米卡在工作中')+hint('本轮结束后可以再换机体。'),back+gap+btn('halo','去投影台 ↗'))
   const buttons=shellNames.map((name,i)=>b('shell'+i,name,ui.shell===i?'primary':'')).join('')
   return section('<strong>07</strong>　米卡　/　机体'+gap+b('desk','回主桌 ↗'),
     '<div class="shells">'+buttons+'</div>',back+gap+(ui.shell===4?b('inspect',ui.inspect?'收镜':'验片'):'')+btn('wave','打招呼'))
@@ -82,13 +83,22 @@ export function haloView(s,ui,close){
 }
 export function rackView(s,ui,close){
   if(!close)return '<div class="dark">'+trace+'<b>LINK　/　'+(s.config.backend==='archive'?'DEMO':'01')+'</b></div>'
-  const p=ui.patch,mode=ui.mode
+  const p=ui.patch,mode=ui.mode,code=s.kind==='code'
   const locked=busy(s)
   const dirty=p.backend!==s.config.backend||p.model!==s.config.model
   const local=p.backend==='archive'
-  const top='<strong>LINK / 09</strong>　会话线路'+gap+b('cal','校准')
+  const top='<strong>LINK / 09</strong>　'+(code&&mode==='cal'?'声场与显示':'会话线路')+gap+
+    (code&&(mode==='cal'||ui.confirm)?'':b('cal','校准'))
   const base=b('back','‹ 全景')
   const pane=(body,buttons)=>section(top,body,base+gap+buttons)
+  const model=p.model||s.defaultModel||'本机默认'
+  const online=s.source==='controller'?'控制器测试':s.source==='fixture'?'模型桩 · 真 CLI':'Claude Code'
+  const host=s.replay?'只读回放':local?'本地演练':online
+  if(code&&ui.confirm==='configure')return pane(title('切换线路并结束会话？')+
+    '<div class="copy">'+host+(local?'':'　/　'+clean(model))+'</div>'+
+    hint('换线后从初始样例开始，桌上的草稿会保留。')+
+    hint(s.source==='rehearsal'?'当前演练副本会随会话结束。':s.source==='controller'?'仅内存测试，未写入磁盘。':'当前记录将清空，已落盘的文件仍保留在本机。'),
+    btn('yes','确认换线')+b('no','保留会话'))
   if(mode==='cal')return pane(title('监视器校准')+
     b('pixel','像素倍率　'+(ui.pixel===1?'原画':ui.pixel+'×'),'row')+
     b('mute','声场　'+audio[ui.audio],'row')+
@@ -96,9 +106,20 @@ export function rackView(s,ui,close){
     b('bars','左墙信号　待机 / 彩条 / 节目','row'),b('main','返回线路'))
   if(mode==='model'&&!local)return pane('<div class="keyrow"><b>选择模型</b><input type="search" aria-label="搜索模型" placeholder="检索型号" id="filter"></div><div class="choices"></div>',b('main','返回')+b('prev','◀')+'<span id="count"></span>'+b('next','▶'))
   if(OFFLINE&&mode==='host')return pane(title('本地演练')+hint('离线页只在内存中运行。启动本机服务可连接 Claude Code。'),b('main','返回'))
-  if(mode==='host')return pane(title('选择线路')+b('claude','<b>01</b><span>Claude Code · 主会话</span>','row')+b('archive','<b>02</b><span>本地演练 · 无费用</span>','row')+hint('当前只接通一个在线后端。演练以本地规则模拟分工。'),b('main','返回'))
+  if(code&&mode==='model'&&local)return pane(title('本地预设')+hint('演练按预设运行，不调用模型。')+
+    hint(OFFLINE?'用 Start-Workshop.cmd 启动本机服务后，回到机架选模型。':'先在「后端」选择 Claude Code，再选择模型。'),b('main','返回'))
+  if(mode==='host')return pane(title('选择线路')+b('claude','<b>01</b><span>'+online+' · 主会话</span>','row')+
+    b('archive','<b>02</b><span>本地演练 · 无费用</span>','row')+hint('每个会话只使用一条线路。演练按预设分工。'),b('main','返回'))
+  if(code){
+    const info=s.replay?'回放只读':locked?'本轮结束后可换线':dirty?'待接通 · 新会话':ui.connected?'已接通':s.open?'已接通 · 第 '+s.turn+' 轮':'当前线路'
+    const row=(id,label,value,disabled)=>b(id,'<b>'+label+'</b><span>'+clean(value)+'</span><i>'+(disabled?'—':'›')+'</i>','row',disabled)
+    const body='<div class="line-status" data-patch="'+(dirty?'waiting':'linked')+'">'+info+'</div>'+
+      row('host','后端',host,locked||s.replay)+row('model','模型',local?'本地预设':model,locked||local||s.replay)+
+      hint(s.replay?'回放不会连接模型。':local?'预设演练 · 无模型调用':p.model?'手选型号 · 子任务继承':'本机默认 · 子任务继承')
+    return pane(body,dirty?b('reset','还原')+btn('configure','接通 ↵',locked):
+      btn('desk',ui.fromDesk?'回笔记本 ↗':'去笔记本 ↗'))
+  }
   const info=locked?'请先结束本轮委托，再修改线路。':dirty?'待接通 · 切换后从新会话开始。':ui.connected?'已接通 · 可以回到主桌开始委托。':s.open?'会话 '+s.session+'　/　'+s.turn+' 轮':'下一次委托将使用此线路。'
-  const model=p.model||s.defaultModel||'本机默认'
   const body=b('host','<b>后端</b><span>'+name(p.backend)+'</span> ›','row',locked)+b('model','<b>模型</b><span class="tap">'+(local?'本地预设':clean(model))+'</span> ›','row',locked||local)+
     hint(local?'本地模拟　/　不联网':p.model?'已手选型号　/　子代理继承':'随本机默认配置　/　子代理继承')+'<div class="signal"></div>'+hint(info)
   return pane(body,dirty?b('reset','还原')+btn('configure','接通 ↵',locked):b('desk','回主桌'))

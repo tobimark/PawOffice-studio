@@ -6,7 +6,7 @@
 2. `src/server.mjs` 默认只监听 `127.0.0.1` 上的随机端口。检查 Host，POST 要求相同的 Origin 和 JSON。网页不开放任意文件服务。`GET /events` 首条是 `restore`，以后是带版本号的完整显示状态。`POST /command` 携带当前序号、必要的轮次 ID 和请求 ID。过期操作返回 409。浏览器中断后只恢复状态，决定不能重新发送。
 3. `src/workshop.js` 持有唯一的轮次控制器。只有它可以处理批准、问答、停止和最终判定。`src/claude.mjs` 创建独立样例并承接 CLI。`src/practice.js` 在内存运行明确标注的脚本。两者向同一控制器交付观察或请求。模型桩仅由测试入口注入。原生协议、退出条件和核验见 [运行时](AGENT_RUNTIME.md)。
 4. `src/client.js` 将快照投给房间，管理用户意图、表单草稿和回到原机位。`src/terminal.js` 负责投影台、主桌和读片器。`src/displays.js` 复用右墙和机体架。`src/glass.js` 将 CSS3D 设备面绑定到三维空间。镜头停稳才允许触发。读片器是独立的原生 dialog。代码文本经转义。
-5. `src/room.js` 在相同的场景中驱动表演。`src/signals.js` 保留最近的调用标识和状态，计算本次新增的动作，恢复快照时不重播。`src/directions.js` 选择皮普可以解释的事实与目的地，`src/guide.js` 决定时机，`src/pip.js` 驱动真实模型。`src/cast.js`、`staff.js`、`walkway.js`、`rounds.js` 分管角色姿势、工位、主角和空闲访问。`src/programme.js`、`harbour.js`、`freight.js`、`sound.js` 分管仪器、接收机、输送与声音。
+5. `src/room.js` 在相同的场景中驱动表演。`src/signals.js` 保留最近的调用标识和状态，计算本次新增的动作，恢复快照时不重播。`src/directions.js` 选择皮普可以解释的事实与目的地，`src/guide.js` 决定时机，`src/pip.js` 驱动飞行。`src/post.js` 在皮普滑橇下安装带摆动的三维夹具，四张像素纸件只读取状态，点击解析为前往书桌或投影台。`src/speech.js` 负责所有场内对白。`src/cast.js`、`staff.js`、`walkway.js`、`rounds.js` 分管角色姿势、工位、主角和空闲访问。`src/programme.js`、`harbour.js`、`freight.js`、`sound.js` 分管仪器、接收机、输送与声音。
 6. `src/engine` 保留底层场景、着色、机器与交互射线。`#lamp`、`#line` 是旧灯阵回归路径。`team.mjs` 的旧分工序列只适用于灯阵。真实信标工作不能依赖旧计时器推进。改动画先看 `room.js` 如何向引擎投射姿态，避免同时修改两套时钟。
 
 ## 数据流隔离
@@ -29,7 +29,7 @@
 - `定格事件` 冻结消息，机器人和环境仍能活动。`暂停` 冻结场景时间，单步推进 1/60 秒。定步下每个绘制帧走固定时长，种子控制串门和动作次序。原点重载后用同一串输入对比。拖时间轴恢复的是事件快照，机位、余动、音频与着色噪声不保证逐像素相同。
 - `tools/rehearsals.mjs` 用虚拟时钟和同一个内存控制器制作九条片段。`src/lab-bridge.js` 仅注入离线评审构建。`window.PawReview` 只在那里提供 `play`、`jump`、`camera`、`guide`、`perform`、`tune`、`step`、`inspect` 等调试操作。`tools/check-lab.mjs` 实际运行这些入口。正式模式不提供调试接口。
 - `node tools/compare.mjs` 汇集已有运行截图做联系表。每一格都能打开原画。`node tools/compare.mjs iris angles` 只比较等候眼灯和机位。`tools/capture.mjs` 记录真实浏览器画面与 Web Audio 输出，按原时间戳补帧，保留实际等待。拍摄与帧率测量分别运行。
-- `npm run gallery` 用本地现存影片、截图和拍摄索引生成 `src/evidence/p1/index.html`。同时生成独立的 `Review-Workshop.html`，仅嵌入仓库中已核对的回放，不能从实拍目录导入未审阅的请求。Chrome 在断网环境核验章节跳转、图片解码、两个在岗工位、飞行、差异和查收。此命令不会执行实测任务或生成电影。
+- `npm run gallery` 用本地现存影片、截图和拍摄索引生成 `src/evidence/p2/index.html`。同时生成独立的 `Review-Workshop.html`，仅嵌入仓库中已核对的回放，不能从实拍目录导入未审阅的请求。Chrome 在断网环境核验章节跳转、图片解码、两个在岗工位、飞行、差异和查收。此命令不会执行实测任务或生成电影。
 - 评审室可用 `#track=audit&at=65050&shot=room&fold` 从第 65.05 秒跟皮普回台，用 `#track=take&at=30000&hold&shot=halo&fold` 保留两个在岗工位。`at` 接受该片段存在的状态名或毫秒偏移。`hold` 只定格事件，保留动作与镜头控制。回放不向人要求答复、重试或继续。用浏览器返回键可以回到实录。
 
 ## 帧时间诊断

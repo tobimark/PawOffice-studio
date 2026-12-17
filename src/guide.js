@@ -1,13 +1,12 @@
 import {Vector3} from 'three'
-import {active,needsDecision,stationFor} from './roles.js'
-import {guidance,pointAt} from './directions.js'
+import {active,needsDecision,stationFor,seats} from './roles.js'
+import {guidance,pointAt,cueFor,workLink} from './directions.js'
 export {guidance} from './directions.js'
 
-const logo='<svg class="eye" aria-hidden="true" viewBox="0 0 34 24"><path d="M1 3h4v2h4V3h5V1h6v2h5v2h4V3h4v7h-4v7h-3v4h-5v2h-8v-2H8v-4H5v-7H1z" fill="#f3d9a8"/><path d="M12 5h10v2h4v10h-4v3H12v-3H8V7h4z" fill="#172533"/><path d="M14 7h6v2h2v6h-2v2h-6v-2h-2V9h2z" fill="currentColor"/><path d="M15 9h4v5h-4z" fill="#fffadc"/></svg>'
+const logo='<svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="6" fill="#15242a"/><path fill="currentColor" d="M5 10h4v6H5zm6-5h4v7h-4zm6 0h4v7h-4zm6 5h4v6h-4zm-10 9v-4h6v4h4v7H9v-7z"/></svg>'
 const lenses=new Set(['record','tests','results','sample','diff','question'])
 const allowed=new Set(['room','desk','compose','halo','rack','screen','forge','archive','edit','rover','run','kite',...lenses])
 const navTarget={compose:'desk'}
-const explainOnArrival=new Set(['archive','forge','run','edit','rover','kite','screen','rack'])
 // A quiet signal for people doing other work in the browser. Update from
 // snapshots, even when a background tab is not receiving animation frames.
 // Model text, prompts, host names and paths never enter the title or icon.
@@ -31,54 +30,81 @@ function tabSignal(){
     if(!icon.isConnected)document.head.append(icon)
   }
 }
-export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
+export function guide(stage,pip,{navigate,sound,voice,onPreference}){
   const tab=tabSignal()
   const box=document.createElement('aside')
   const keys=document.createElement('nav')
   keys.id='pip-keys'
   keys.setAttribute('aria-label','工作室导航')
-  keys.innerHTML='<button data-go="home" aria-keyshortcuts="Escape">‹ 全景　<kbd>Esc</kbd></button>'+
-    '<button data-go="pip" aria-keyshortcuts="H">'+logo+'问皮普　<kbd>H</kbd></button>'
+  keys.innerHTML='<button data-go="home" aria-keyshortcuts="Escape">全景 <kbd>Esc</kbd></button>'+
+    '<button data-go="pip" aria-keyshortcuts="H">问皮普 <kbd>H</kbd></button>'+
+    '<button data-go="work" hidden><span></span></button>'
+  const work=keys.lastElementChild
+  const label=work.firstElementChild
   keys.addEventListener('click',e=>{
     const go=e.target.closest('button')?.dataset.go
     if(go==='home')navigate('room')
+    if(go==='work'&&!lost&&job&&place!==workRoute)navigate(workRoute)
     if(go==='pip'){
       prompt(!manual)
-      if(manual&&e.detail===0)requestAnimationFrame(()=>footer.querySelector('button')?.focus())
+      if(manual&&e.detail===0)footer.querySelector('button')?.focus()
     }
   })
   document.body.append(keys)
+  // The field book is opened by the player. It never doubles as a toast.
   box.id='pip-guide'
   box.hidden=true
-  box.setAttribute('aria-label','皮普带路')
-  box.innerHTML='<header>'+logo+'<b>皮普</b><small></small><button aria-label="收起皮普提示" data-guide="hide">×</button></header>'+
-    '<p role="status"></p><footer></footer>'
+  box.setAttribute('aria-label','皮普的随身手册')
+  box.innerHTML='<header><b></b><button aria-label="合上手册" data-guide="hide">×</button></header>'+
+    '<p role="status"></p><footer></footer><small></small>'
   document.body.append(box)
   const tip=document.createElement('div')
   tip.id='pip-tip'
   tip.hidden=true
-  tip.innerHTML=logo+'<span></span>'
+  tip.innerHTML='<span></span>'
   document.body.append(tip)
   const copy=box.querySelector('p'),footer=box.querySelector('footer'),tag=box.querySelector('small')
-  let job,lost=false,manual=false,more=false,hidden=false,armed=false,last='',when=0,era=0,clock=0
+  const heading=box.querySelector('b')
+  const close=box.querySelector('[data-guide=hide]')
+  // Keep the keyboard in the open book. A previously focused signature
+  // on the glass must never receive Enter or Space through the guide.
+  box.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return
+    const last=footer.lastElementChild||close
+    if(e.shiftKey?e.target===close:e.target===last){
+      e.preventDefault()
+      ;(e.shiftKey?last:close).focus()
+    }
+  })
+  let job,lost=false,manual=false,more=false,hidden=false,last='',era=0,clock=0
   let card,route,place='room',once=true,quietMode=false,approach,showAt=0
-  let mode='',confirm='',menuTarget='home'
-  let lastEvent=0,slow=false,nudged=false,failedUntil=0,spotlight,visited=false,arrived,focus
+  let mode='',confirm='',menuTarget='home',workRoute='',spoken='',focus
+  let lastEvent=0,slow=false,nudged=false,failedUntil=0,spotlight,visited=false,arrived
   const stationary=()=>place==='room'&&!document.body.classList.contains('reading')
   try{quietMode=localStorage.getItem('paw.guide')==='quiet'}catch{}
   const position=new Vector3()
   function refresh(){
     if(job?.kind!=='code')return
-    const next=guidance(job,{lost,manual:manual||!!arrived?.explain&&arrived.target===place,more,place,slow,mode,confirm})
+    const next=guidance(job,{lost,manual,more,place,slow,mode,confirm})
     const source=job.replay?'回放 · '+job.replay:job.source==='controller'?'控制器测试':job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
     tab(job,source,lost)
+    const [target,text]=workLink(job,place)
+    workRoute=target
+    label.textContent=lost?'连接中断 · 重连中':text
+    work.disabled=lost
+    work.dataset.tone=lost||next.kind==='error'?'fault':needsDecision(job)?'ask':job.status==='complete'?'mail':''
     const key=[next.kind,next.text,source,manual,more,quietMode,...next.actions.flat()].join('/')
     card=next
     if(key===last)return
     last=key
     box.dataset.kind=next.kind
     copy.textContent=next.text
-    tag.textContent=source
+    tag.textContent=source+'　/　H 收起'
+    heading.textContent=({hello:'工坊手册',ask:'核对须知',help:'设备索引',crew:'工位名册',error:'故障记录',lost:'线路状态',
+      delivery:'本轮回执',notice:'试机记录',work:'协作进度',trouble:'工位记录',slow:'协作进度',wait:'停止中',rest:'委托记录'})[next.kind]||
+      ({desk:'米卡的书桌',halo:'中央投影台',rack:'右墙机架',screen:'左墙接收机',body:'机体架'})[place]||
+      seats.find(s=>s.shot===place)?.job||'工坊手册'
+    const hadFocus=footer.contains(document.activeElement)&&document.activeElement.matches(':focus-visible')
     footer.replaceChildren()
     const actions=next.kind==='help'?[...next.actions,['quiet',quietMode?'恢复常规提示':'只提醒要事']]:next.actions
     for(const [key,text] of actions){
@@ -86,6 +112,7 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
       b.type='button';b.dataset.guide=key;b.textContent=text
       footer.append(b)
     }
+    if(hadFocus&&manual)footer.querySelector('button')?.focus({preventScroll:true})
   }
   function update(next,restore=false){
     const was=job
@@ -111,13 +138,11 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     const shift=!was||was.id!==next.id||was?.gate?.id!==next.gate?.id||
       (was?.status!==next.status&&!(active(was??{})&&active(next)))
     if(shift){
-      if(decision||!active(next)){manual=more=hidden=false;route=null;spotlight=arrived=null}
-      if(!decision&&was?.gate)hidden=false
-      if(next.status!=='idle')once=false
-      else if(was)once=false
-      when=clock;era++
-      armed=false
-      showAt=when+(decision?.31:next.status==='idle'?1.1:1.04)
+      if(decision||!active(next)){manual=more=false;route=null;spotlight=arrived=null}
+      if(next.status!=='idle'||was)once=false
+      era++
+      spoken='';hidden=false
+      showAt=clock+(decision?.31:next.status==='idle'?1.1:1.04)
       if(!was)approach=decision
     }
     refresh()
@@ -130,8 +155,9 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     if(force){
       once=false
       menuTarget=pip.flight.target
-      sound.event('guide');quiet()
-      showAt=when=clock
+      sound.event('guide');voice.hush();box.hidden=false
+      close.focus({preventScroll:true})
+      showAt=clock
     }
     refresh()
     return true
@@ -148,7 +174,6 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
       if(key==='quiet'?card?.kind!=='help':!card?.actions.some(a=>a[0]===key))return
       if(!more)menuTarget=pip.flight.target
       if(key==='quiet'){toggleQuiet();onPreference?.()}
-      boxX=-1
       arrived=route=spotlight=null
       manual=true;hidden=false;more=key==='crew'?'crew':true
       showAt=clock
@@ -174,8 +199,8 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
   function view(name){
     route=null
     place=name
-    boxX=-1
     focus=null;tip.hidden=true
+    box.hidden=true
     keys.dataset.place=name
     if(manual)manual=more=false
     if(name!=='room'){once=false;spotlight=null}
@@ -200,84 +225,75 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     const y=clamp(focus.y+23,10,innerHeight-tip.offsetHeight-16)
     tip.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0)'
   }
-  function tick(s,ready){
+  function tick(s,ready,home){
     clock=s.t
     if(!card)return
     const decision=needsDecision(job)
     if(active(job)&&!job.replay&&!nudged&&clock-lastEvent>20&&stationary()&&!manual&&!route&&!quietMode){
       nudged=slow=true;refresh()
     }
-    if(once&&clock>=showAt+9.2&&!box.matches(':hover,:focus-within'))once=false
+    if(once&&clock>=showAt+6.6)once=false
     if(spotlight&&clock>spotlight.until)spotlight=null
-    if(arrived&&clock>arrived.until&&(box.hidden||!box.matches(':hover,:focus-within'))){
-      arrived=null;refresh()
-    }
-    const reached=place==='halo'&&decision&&!manual
+    if(arrived&&clock>arrived.until)arrived=null
     const urgent=decision||lost
-    const duration=card.kind==='hello'?9.2:card.kind==='rest'?5:13
-    const notice=clock>=showAt&&(clock-showAt<duration||!box.hidden&&box.matches(':hover,:focus-within'))
-    const remind=job.status==='idle'?once&&notice&&!quietMode:
-      active(job)?stationary()&&!quietMode&&(card.kind==='slow'&&clock-lastEvent<27||card.kind==='trouble'&&clock<failedUntil):
-      job.status!=='stopping'&&notice&&(!quietMode||job.status==='failed'||job.status==='complete')
-    const guided=!!arrived?.explain&&place===arrived.target
-    const showing=(!hidden||guided)&&!reached&&!route&&place!=='escort'&&(manual||guided||urgent&&clock>=showAt||remind)
-    const departing=!hidden&&clock<showAt&&['failed','complete'].includes(job.status)
+    const end=job.status==='complete'||job.status==='failed'
+    const remind=job.status==='idle'?once:active(job)?stationary()&&
+      (card.kind==='slow'&&clock-lastEvent<27||card.kind==='trouble'&&clock<failedUntil):end&&clock-showAt<8
+    const nudge=urgent||remind&&!quietMode&&!hidden
     const destination=lost?'home':decision?'halo':manual&&(more||place==='room')?menuTarget:route?.target||
-      arrived?.target||spotlight?.target||((showing||departing||once&&!quietMode&&job.status==='idle')?card.target:'home')
-    const fault=lost||!decision&&(showing||departing)&&(card.kind==='error'||card.kind==='trouble')
+      arrived?.target||spotlight?.target||(nudge&&!manual?card.target:'home')
+    const fault=lost||!decision&&nudge&&(card.kind==='error'||card.kind==='trouble')
     s.guide={target:destination,waiting:decision&&!lost,fault,snap:!!approach,kind:card.kind}
     approach=false
     if(route){
       if(route.era!==era||lost)route=null
       else if((clock>route.earliest&&pip.flight.settled&&pip.flight.target===route.target&&ready)||clock>route.until){
         const {key,target}=route;route=null
-        const explain=explainOnArrival.has(target)&&!quietMode
-        arrived={target,explain,until:clock+(explain?7.2:3.4)}
+        arrived={target,until:clock+4}
         navigate(key)
       }
     }
-    // Let Pip make the cross-room flight in view before anchoring a speech
-    // bubble. Otherwise a parked pointer may "catch" it halfway across.
-    // Close-ups keep an immediate fixed edge cue, including during a flight.
-    const airborne=place==='room'&&!manual&&!lost&&destination!=='home'&&
-      (pip.flight.target!==destination||!pip.flight.settled)&&clock<showAt+3
-    if(showing&&!armed&&ready&&!airborne){
-      armed=true
-      if(!urgent&&!manual&&!['hello','rest'].includes(card.kind))sound.event('guide')
+    const settled=pip.flight.settled&&pip.flight.target===destination
+    const cue=era+'/'+card.kind
+    // Let Mica finish walking around the desk before speaking across it.
+    if(spoken!==cue&&clock>=showAt&&!manual&&!route&&nudge&&ready&&(!end||home||clock>showAt+4.5)&&
+       (settled||clock>=showAt+3||place!=='room')){
+      spoken=cue
+      if(stationary()&&!quietMode&&!lost&&!hidden){
+        const line=cueFor(job,card.kind)
+        if(line)voice.say(...line,clock,card.kind==='hello'?4.8:3.55)
+      }
     }
-    box.hidden=!showing||!ready||airborne||document.body.classList.contains('reading')
+    const reading=document.body.classList.contains('reading')
+    box.hidden=!manual||!ready||reading
     point(ready)
+    // Only the active destination gets a locator. In the room it is
+    // projected onto the front edge of the actual machine, never onto Pip.
+    const here=place===workRoute||place==='desk'&&decision
+    const nearby=!['room','desk','body','halo','rack','escort'].includes(place)
+    const pinned=stationary()&&ready&&!manual&&!route&&!lost&&
+      (decision||end&&!hidden&&!quietMode&&clock-showAt<9||once&&!quietMode)
+    const edge=!lost&&!here&&place!=='escort'&&(nearby||place==='rack'&&decision)
+    work.hidden=manual||!ready||reading||!(pinned||lost&&!['desk','halo','rack'].includes(place)||edge)
+    if(pinned&&!work.hidden){
+      const spot=workRoute==='halo'?[.39,.55,7.27]:workRoute==='run'?[5.43,.44,7.7]:
+        workRoute==='rack'?[6.99,1.08,.64]:[-1.28,.54,11.47]
+      position.fromArray(spot).project(stage.camera)
+      const off=position.z>1||position.z< -1||Math.abs(position.x)>.86||Math.abs(position.y)>.9
+      keys.classList.toggle('pinned',!off)
+      if(!off){
+        const x=Math.round((1+position.x)*innerWidth/2),y=Math.round((1-position.y)*innerHeight/2)
+        keys.style.transform='translate3d('+x+'px,'+y+'px,0)'
+      }else keys.style.transform=''
+    }else if(keys.style.transform||keys.classList.contains('pinned')){
+      keys.classList.remove('pinned')
+      keys.style.transform=''
+    }
     const target=pip.flight.target
     if(document.body.dataset.pip!==target)document.body.dataset.pip=target
     if(document.body.dataset.pipFlight!==String(!pip.flight.settled))document.body.dataset.pipFlight=String(!pip.flight.settled)
   }
-  let boxX=-1,boxY=-1
-  window.addEventListener('resize',()=>{boxX=-1})
-  const lowerCorner=new Set(['run','edit','kite','rover','screen','rack'])
-  function draw(){
-    if(box.hidden){boxX=-1;return}
-    stage.pip.getWorldPosition(position)
-    position.y+=.74
-    position.project(stage.camera)
-    const anchored=place==='room'&&position.z<1&&position.z>-1&&Math.abs(position.x)<.96&&Math.abs(position.y)<.94
-    const x=(position.x+1)*innerWidth/2,y=(1-position.y)*innerHeight/2
-    const side=anchored&&y>box.offsetHeight+23
-    if(box.dataset.anchored!==String(side)){
-      box.dataset.anchored=String(side)
-      boxX=-1
-    }
-    const w=box.offsetWidth,h=box.offsetHeight
-    const left=side?Math.max(12,Math.min(innerWidth-w-12,x-w*(position.x>.15?.76:.33))):innerWidth-w-18
-    const top=side?y-h-14:lowerCorner.has(place)?innerHeight-h-18:18
-    // Keep targets still while the eye is bobbing, or the cursor enters a
-    // button. The tail can track Pip independently of the button hit area.
-    if((!side||!box.matches(':hover'))&&(Math.abs(boxX-left)>9||Math.abs(boxY-top)>10)||boxX<0){
-      boxX=Math.round(Math.max(8,left));boxY=Math.round(top)
-    }
-    box.style.setProperty('--pin',clamp(Math.round(x-boxX),16,w-16)+'px')
-    box.style.transform='translate3d('+boxX+'px,'+boxY+'px,0)'
-  }
-  return {update,view,tick,draw,prompt,hover,toggleQuiet,
+  return {update,view,tick,prompt,hover,toggleQuiet,
     context(nextMode,nextConfirm){
       if(mode!==nextMode||confirm!==nextConfirm){
         mode=nextMode;confirm=nextConfirm
@@ -286,7 +302,7 @@ export function guide(stage,pip,{navigate,sound,quiet,onPreference}){
     },
     focus(){keys.querySelector('[data-go=pip]').focus({preventScroll:true})},
     get talking(){return !box.hidden},get manual(){return manual},
-    get touring(){return !!route||!!arrived||manual||once&&!quietMode&&clock<showAt+9.2&&!!card},
+    get touring(){return !!route||!!arrived||manual||once&&!quietMode&&clock<showAt+6.6&&!!card},
     lost(v){if(v===lost)return;lost=v;manual=more=hidden=false;route=arrived=spotlight=null;showAt=clock;refresh()},
     interrupt(){route=null;hover('');if(!needsDecision(job??{}))prompt(false);once=false},
     get quiet(){return quietMode}}

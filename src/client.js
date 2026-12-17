@@ -13,10 +13,12 @@ const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
 const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
 const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:1,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
-let pages,inflight,replyDraft
+let pages,inflight,replyDraft,submission,modelDraft
+let unsent=false
 function unlockRequest(){
   inflight?.abort()
   inflight=null
+  submission=null
   pending=false
 }
 // A projection may change between pointerdown and click. Require a fresh,
@@ -44,17 +46,20 @@ const book=new Set(['record','diff','sample','tests','results','question'])
 // CSS3D attaches the projection only when the camera settles. Measure the
 // actual surface there so pagination never relies on an estimated line count.
 function bindScroll(container){
-  const list=container.querySelector('.questions'),button=container.querySelector('[data-op=pageQ]')
+  const list=container.querySelector('.questions,.brief'),button=container.querySelector('[data-op=pageQ],[data-op=original]')
   if(!list||!button)return
+  const paged=button.dataset.op==='pageQ'
   const atBottom=()=>list.scrollTop+list.clientHeight>=list.scrollHeight-2
   const update=()=>{
     if(!container.contains(list))return
     if(!list.isConnected||!list.clientHeight)return requestAnimationFrame(update)
     button.hidden=list.scrollHeight<=list.clientHeight+1
-    button.textContent=atBottom()?'回顶 ↑':'下翻 ↓'
+    if(paged)button.textContent=atBottom()?'回顶 ↑':'下翻 ↓'
   }
-  list.addEventListener('scroll',update,{passive:true})
-  button.addEventListener('click',()=>{list.scrollTop=atBottom()?0:list.scrollTop+Math.max(1,list.clientHeight-50)})
+  if(paged){
+    list.addEventListener('scroll',update,{passive:true})
+    button.addEventListener('click',()=>{list.scrollTop=atBottom()?0:list.scrollTop+Math.max(1,list.clientHeight-50)})
+  }
   requestAnimationFrame(update)
 }
 const code=()=>state?.kind==='code'
@@ -71,6 +76,9 @@ function render(){
   if(!state)return
   ui.shell=room.body.index
   ui.quiet=room.helper.quiet
+  desk.toggleAttribute('data-post',code()&&where!=='body')
+  rack.toggleAttribute('data-lines',code())
+  halo.toggleAttribute('data-projector',code())
   const put=(node,html)=>{
     if(node.stored!==html||msg||node.dataset.obscured){
       const request=state.gate?.id
@@ -94,7 +102,7 @@ function render(){
       delete button.dataset.wait
     }
   }
-  put(desk,where==='body'?bodyView(ui):(code()?codeDesk:deskView)(state,ui,where==='desk'))
+  put(desk,where==='body'?bodyView(ui,code()&&busy(state)):(code()?codeDesk:deskView)(state,ui,where==='desk'))
   put(rack,rackView(state,ui,where==='rack'))
   put(halo,(code()?codeHalo:haloView)(state,ui,where==='halo'))
   if(code()&&!review?.playback)arm(halo.querySelector('main[data-request]'))
@@ -125,7 +133,12 @@ function render(){
 function aim(name,keep=false){
   if(!state)return
   clearTimeout(follow)
+  const returning=code()&&where==='rack'&&name==='desk'&&ui.fromDesk?.id===state.id
+  if(code()&&where==='desk'&&name==='rack')ui.fromDesk={mode:ui.mode,id:state.id}
   if(!keep)reset()
+  if(returning&&!keep)ui.mode=ui.fromDesk.mode
+  if(name!=='rack')ui.fromDesk=null
+  if(name!=='desk')submission=null
   if(where==='body'&&name!=='body')room.body.inspect(ui.inspect=false)
   const speed=review?.locked?0:where==='room'||name==='room'?1.21:1.04
   if(where!==name||review?.locked)room.aim(name,speed)
@@ -137,19 +150,26 @@ function apply(next,restore=false){
   if(!restore&&state&&next.seq<=state.seq)return
   const old=state
   if(restore)unlockRequest()
+  // Only the tab which placed this brief on the desk follows it. A permission
+  // in another tab, a reconnection or a request for a later step must not pan.
+  const ownBrief=submission&&next.seq===submission.seq+1&&next.brief===submission.brief
+  if(ownBrief&&next.status==='permission'&&next.source!=='rehearsal'&&ui.draft.trim()===next.brief)unsent=false
+  submission=null
   state=next
   disconnected=false
   room.helper.lost(false)
   const change=old?.status!==next.status
-  const newIdentity=!old||next.id!==old.id||next.config.backend!==old.config.backend
+  const newIdentity=!old||next.id!==old.id||next.config.backend!==old.config.backend||next.config.model!==old.config.model
   const gateChanged=next.gate?.id!==old?.gate?.id
   if(gateChanged)replyDraft=null
   if(newIdentity||gateChanged||!restore&&next.status==='idle'||change&&!(active(old)&&active(next)))reset()
-  if(code()&&(!old||next.config.backend!==old.config.backend||next.status==='idle'&&old.status!=='idle')){
-    example=ui.exercise=0
-    ui.draft=next.source==='rehearsal'?exercises[0][2]:requests[0]
+  if(code()&&(!old||next.config.backend!==old.config.backend)){
+    // The local preset is read-only. Keep typed work separate so a trip
+    // through the rehearsal circuit cannot overwrite a real draft.
+    if(old&&old.source!=='rehearsal')modelDraft=ui.draft
+    ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:modelDraft??requests[0]
   }
-  if(code()&&next.status==='complete'&&change){
+  if(code()&&next.status==='complete'&&change&&(next.source==='rehearsal'||!unsent)){
     ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:''
   }
   if(code()&&newIdentity&&next.scenario){
@@ -159,7 +179,7 @@ function apply(next,restore=false){
   if(code()&&next.status==='failed'&&next.source==='rehearsal'&&(newIdentity||change)){
     ui.exercise=0;ui.draft=exercises[0][2]
   }
-  if(code()&&restore&&newIdentity&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
+  if(code()&&restore&&newIdentity&&!unsent&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
   if(!restore&&state.status==='idle'&&where==='rack')ui.connected=true
   if(!restore&&next.status==='approved'&&next.id!==trialId)ui.draft=''
   room.update(state,restore)
@@ -173,18 +193,17 @@ function apply(next,restore=false){
       if(start==='morph')return aim('rover')
     }
   }
-  if(where==='body'&&busy(state))return aim('halo')
   if(code()){
-    if(!review&&!restore&&change&&state.status==='permission'&&where==='desk'){
+    if(!review&&ownBrief&&state.status==='permission'&&where==='desk'){
       // Only a deliberate hand-off at the desk starts a short escort.
       // Subsequent permission requests never steal the current camera.
       aim('escort')
-      follow=setTimeout(()=>{if(where==='escort'&&state.status==='permission')aim('halo')},1950)
+      follow=setTimeout(()=>{if(where==='escort')aim('halo')},1950)
       return
     }
-    if(!review&&!restore&&change&&where==='halo'&&needsDecision(old??{})&&active(state))return aim('room')
     return render()
   }
+  if(where==='body'&&busy(state))return aim('halo')
   if(!restore&&change){
     if(state.status==='permission'&&inspectBelt)trialId=state.id
     if(state.status==='permission'&&['desk','body','forge'].includes(where))return aim('halo')
@@ -211,6 +230,7 @@ async function send(action){
       body.brief=demo?examples[1]:ui.draft.replace(/\s+/g,' ').trim()
     }
     if(body.brief.length<2)return error('请先写下委托。')
+    if(code())submission=body
   }else if(action==='configure')Object.assign(body,ui.patch)
   else if(action!=='new')body.id=state.id
   if(code()&&['approve','discard'].includes(action)){
@@ -229,6 +249,7 @@ async function send(action){
   if(OFFLINE){
     try{if(!local.dispatch(body))error('状态发生变化，请重新确认。')}
     catch{error('请检查委托内容。')}
+    submission=null
     return
   }
   pending=true
@@ -244,6 +265,7 @@ async function send(action){
   if(turn!==inflight)return
   inflight=null
   pending=false
+  if(reason&&submission===body)submission=null
   if(reason&&(body.seq===state.seq||body.request&&body.request===state.gate?.id))return error(reason)
   render()
 }
@@ -251,6 +273,7 @@ function op(key){
   if(!key||!state||pending||disconnected||!room.settled)return
   clearTimeout(follow)
   if(key==='back')return aim('room')
+  if(code()&&ui.confirm&&!['yes','no','main'].includes(key))return
   if(key==='pageQ')return
   if(code()&&key==='pip')return room.helper.prompt(!room.helper.manual)
   if(code()&&key==='compose'&&!busy(state)){
@@ -258,7 +281,8 @@ function op(key){
     ui.mode='compose'
     return aim('desk',true)
   }
-  if(code()&&book.has(key))return pages.show(state,key)
+  if(code()&&key==='original')return pages.show(state,'results',where)
+  if(code()&&book.has(key))return pages.show(state,key,where)
   if(key==='lamp'&&!busy(state)){
     if(OFFLINE){location.hash='lamp';location.reload()}
     else window.open('/rehearsal#lamp','_blank','noopener')
@@ -290,11 +314,14 @@ function op(key){
   if(key==='main'){
     if(where==='body')return aim('desk')
     msg='';ui.mode='main';ui.detail=null;ui.ledger=false;ui.confirm=null
-  }else if(key==='no')return aim(ui.confirm==='configure'?'rack':ui.confirm==='new'?'desk':'halo')
-  else if(key==='yes'&&ui.confirm){
+  }else if(key==='no'){
+    if(!code())return aim(ui.confirm==='configure'?'rack':ui.confirm==='new'?'desk':'halo')
+    ui.confirm=null
+    return render()
+  }else if(key==='yes'&&ui.confirm){
     const c=ui.confirm
     ui.confirm=null
-    if(c==='configure'||c==='new'){
+    if(!code()&&(c==='configure'||c==='new')){
       const change=send(c)
       change.then(()=>{if(!msg&&state.status==='idle')aim(c==='configure'?'rack':'desk')})
       return
@@ -306,13 +333,13 @@ function op(key){
   else if(key==='ledger'){ui.detail=null;ui.ledger=true}
   else if(key.startsWith('seat'))ui.detail=Number(key.slice(4))
   else if(key==='visit')return aim(seats[ui.detail].shot)
-  else if(key==='cancel'||key==='new'){ui.confirm=key;return aim('halo',true)}
+  else if(key==='cancel'||key==='new'){ui.confirm=key;return code()?render():aim('halo',true)}
   else if(key==='example'){
     if(!code())ui.draft=examples[++example%examples.length]
     else if(state.source==='rehearsal'){
       ui.exercise=(ui.exercise+1)%exercises.length
       ui.draft=exercises[ui.exercise][2]
-    }else ui.draft=requests[++example%requests.length]
+    }else{ui.draft=requests[++example%requests.length];unsent=true}
   }
   else if(key==='team')ui.full=!ui.full
   else if(key==='cal')ui.mode='cal'
@@ -322,7 +349,8 @@ function op(key){
   else if(key==='bars'){room.cycle();return aim('screen')}
   else if(busy(state))return
   else if(key==='host'||key==='model'){
-    if(key==='model'&&ui.patch.backend==='archive')return error('演练不调用模型。')
+    if(!code()&&key==='model'&&ui.patch.backend==='archive')return error('演练不调用模型。')
+    msg=''
     ui.index=0;ui.mode=key;ui.connected=false;ui.confirm=null
     room.tap(key==='host'?'KeyHost':'KeyModel')
   }else if(key==='claude'||key==='archive'){
@@ -338,7 +366,7 @@ function op(key){
   else if(key==='configure'){
     room.tap('KeyPatch')
     if(ui.patch.backend===state.config.backend&&ui.patch.model===state.config.model)return aim('desk')
-    if(state.open){ui.confirm=key;return aim('halo',true)}
+    if(state.open){ui.confirm=key;return code()?render():aim('halo',true)}
     return send(key)
   }
   render()
@@ -347,7 +375,7 @@ function pick(key){
   if(!state||pending)return
   clearTimeout(follow)
   if(code()&&key==='compose')return op('compose')
-  if(code()&&book.has(key))return pages.show(state,key)
+  if(code()&&book.has(key))return pages.show(state,key,where)
   if(code()&&key==='rehearse')return aim('desk')
   if(key==='rehearse'&&where==='forge'&&state.config.backend==='archive'&&!busy(state)){
     inspectBelt=true
@@ -355,11 +383,12 @@ function pick(key){
   }
   if(key.startsWith('Key')){
     if(where!=='rack')return aim('rack')
+    if(code()&&(busy(state)||ui.confirm||state.replay||ui.mode==='cal'||key==='KeyPatch'&&ui.mode!=='main'))return
     return op(({KeyHost:'host',KeyModel:'model',KeyPatch:'configure'})[key])
   }
   if(key==='SendKey'){
     if(where!=='desk')return aim('desk')
-    desk.querySelector('.primary')?.click()
+    desk.querySelector(code()?'[data-op=start]:enabled':'.primary')?.click()
     return
   }
   if(where==='body'&&key==='Mica')return
@@ -385,10 +414,14 @@ async function start(){
   for(const node of [desk,rack,halo]){
     node.addEventListener('click',e=>{
       const button=e.target.closest('button')
+      if(room.helper.manual){
+        room.helper.prompt(false)
+        if(button?.closest('.gate-pair')||button?.dataset.op==='yes')return
+      }
       if(button?.isConnected&&!button.disabled)op(button.dataset.op)
     })
     node.addEventListener('input',e=>{
-      if(e.target.id==='brief')ui.draft=e.target.value
+      if(e.target.id==='brief'){ui.draft=e.target.value;unsent=true}
       e.target.closest('fieldset')?.classList.remove('required')
       if(e.target.matches('#halo .other')&&e.target.value.trim()){
         const radio=e.target.closest('fieldset').querySelector('[type=radio]:checked')
@@ -409,6 +442,7 @@ async function start(){
       if(room.helper.manual)return room.helper.prompt(false)
       if(ui.confirm)return op('no')
       if(ui.mode!=='main'||ui.ledger||ui.detail!=null||msg)return op('main')
+      if(where==='rack'&&ui.fromDesk)return aim('desk')
       return aim('room')
     }
     if(where==='desk'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&desk.querySelector('[data-op=start]:enabled')){
@@ -426,7 +460,8 @@ async function start(){
     }
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(code()&&(e.code==='KeyH'||e.key==='?')){
-      clearTimeout(follow)
+      if(where==='escort')aim('halo')
+      else clearTimeout(follow)
       room.helper.prompt(!room.helper.manual)
       return
     }

@@ -8,7 +8,7 @@ import {file} from '../src/page.mjs'
 import {listen} from '../src/server.mjs'
 import {seed} from '../src/beacon.js'
 
-const evidence=file('evidence/p1/entry/')
+const evidence=file('evidence/p2/entry/')
 mkdirSync(evidence,{recursive:true})
 const states=[],errors=[],posts=[]
 const app=await listen({dir:file('../.cache/entry/'),observe:state=>states.push(state)})
@@ -30,18 +30,26 @@ try{
   await status('idle')
   assert.equal(await p.locator('body').getAttribute('data-source'),'claude')
   assert.match(await p.title(),/^Claude Code/)
-  await p.locator('#pip-guide [data-guide="desk"]').click()
+  await p.locator('#voice b:text-is("皮普")').waitFor()
+  assert(await p.locator('#pip-guide').isHidden())
+  await p.keyboard.press('2')
   await near('desk')
   await shot('01-desk')
   assert(await p.locator('#desk .top').evaluate(e=>{
-    const title=e.querySelector('.byline')
-    return title.textContent.includes('Claude Code')&&e.scrollWidth<=e.clientWidth+1&&title.offsetHeight<35
+    const title=e.querySelector('.byline'),source=e.querySelector('small')
+    return title.textContent.includes('米卡')&&source.textContent.includes('Claude Code')&&
+      e.scrollWidth<=e.clientWidth+1&&title.offsetHeight<35&&source.offsetHeight<35
   }),'Clipped header')
+  const pen=await p.locator('#desk .top .mark path').getAttribute('d')
+  assert(pen)
   await pick('start')
   await status('permission')
   assert.match(await p.title(),/^等你确认发送 · Claude Code/)
-  await near('halo')
+  await p.locator('body[data-shot=escort]').waitFor()
+  await p.locator('#halo.near [data-ready]').waitFor()
   await shot('02-send')
+  const table=await p.locator('#halo .top .mark path').getAttribute('d')
+  assert(table&&table!==pen,'Desk and projection need distinct markings')
   const panel=await p.locator('#halo').innerText()
   assert.match(panel,/允许本轮/)
   assert.match(panel,/6 分钟/)
@@ -54,8 +62,23 @@ try{
   await p.reload()
   await status('permission')
   await p.locator('body[data-pip="halo"]').waitFor()
-  await p.locator('#pip-guide [data-guide="halo"]').click()
-  await near('halo')
+  // Taking focus on pointerdown must not expose shortcut keys that shift
+  // this projected control away from the original point of release.
+  const work=p.locator('#pip-keys [data-go="work"]')
+  await work.waitFor()
+  const sent=await p.locator('#desk [data-tray=sent] .mark path').getAttribute('d')
+  assert(sent&&sent!==pen&&sent!==table)
+  assert.doesNotMatch(await p.locator('#desk [data-tray=sent] b').innerText(),/确认|授权/)
+  const r=await work.boundingBox()
+  const point={x:r.x+r.width/2,y:r.y+r.height/2}
+  await p.mouse.move(point.x,point.y)
+  await p.mouse.down()
+  await shot('03-resume')
+  const held=await work.evaluate((e,{x,y})=>e.contains(document.elementFromPoint(x,y)),point)
+  await p.mouse.up()
+  assert(held,'Focusing the marker moved it away from the pointer')
+  await p.locator('#halo.near [data-ready]').waitFor()
+  assert(await p.locator('#pip-guide').isHidden())
   await pick('discard')
   await status('cancelled')
   assert.equal(states.at(-1).started,false)
@@ -69,7 +92,8 @@ try{
   await near('desk')
   await pick('start')
   await status('permission')
-  await near('halo')
+  await p.locator('#halo.near [data-ready]').waitFor()
+  assert.match(await p.locator('#halo').innerText(),/开始演练/)
   await pick('discard')
   await status('cancelled')
   assert.equal(states.length,count)

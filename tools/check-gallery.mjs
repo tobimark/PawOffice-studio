@@ -10,11 +10,11 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('request',req=>{if(/^https?:/.test(req.url()))errors.push('external request')})
 try{
-  await p.goto(file('evidence/p1/index.html').href)
+  await p.goto(file('evidence/p2/index.html').href)
   await p.waitForFunction(()=>document.querySelector('video').duration>0)
   const tabs=p.locator('nav button')
   assert(await tabs.count()>0)
-  await p.screenshot({path:fileURLToPath(file('evidence/p1/index.png'))})
+  await p.screenshot({path:fileURLToPath(file('evidence/p2/index.png'))})
   for(const tab of await tabs.all()){
     await tab.click()
     await p.waitForFunction(label=>document.querySelector('#title').textContent.startsWith(label)&&
@@ -52,14 +52,17 @@ try{
   }
   const visits=p.locator('#visits a')
   assert.equal(await visits.count(),3)
-  const photograph=async name=>p.screenshot({path:fileURLToPath(file('evidence/p1/'+name+'.png'))})
+  const photograph=async name=>p.screenshot({path:fileURLToPath(file('evidence/p2/'+name+'.png'))})
   for(const [i,status] of ['working','approval','complete'].entries()){
     await visits.nth(i).click()
     await p.waitForSelector('body[data-playback] #lab[data-fold]',{timeout:50000})
     assert.match(await p.title(),/^回放 · 实测/)
     if(i===1){
       await p.waitForSelector('body[data-status=approval][data-pip=halo][data-pip-flight=true]')
-      await p.waitForSelector('body[data-pip-flight=false] #pip-guide [data-guide=halo]')
+      await p.waitForSelector('body[data-pip-flight=false] [data-go=work]')
+      assert(await p.locator('#pip-guide').isHidden())
+      await p.keyboard.press('h')
+      await p.waitForSelector('#pip-guide [data-guide=halo]')
       assert.match(await p.locator('#pip-guide p').innerText(),/只读回放/)
       await photograph('visit-flight')
       await p.locator('#pip-guide [data-guide=halo]').click()

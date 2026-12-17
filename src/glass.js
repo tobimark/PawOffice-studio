@@ -27,6 +27,9 @@ export function fittings(stage){
   const renderer=new CSS3DRenderer(),layer=renderer.domElement,world=new T.Scene()
   const view=document.getElementById('view')
   layer.id='phosphor'
+  // Focusing a text field must not scroll the compositor under its bezel.
+  // CSS3DRenderer sets an inline "hidden" which still allows focus scroll.
+  layer.style.overflow='clip'
   view.before(layer)
   const lid=obj('DispatchLid'),line=obj('LineBox')
   stage.resources.Dispatch.scene.position.set(-1.309,.034,5.139)

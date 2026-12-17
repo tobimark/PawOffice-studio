@@ -1,0 +1,95 @@
+/* The glass stays on its actual lid. Values are in its native 680 × 380
+   coordinates, before the perspective transform and room pixel scaling. */
+.tube .mark{display:block;flex:none;width:34px;height:29px;fill:currentColor;shape-rendering:crispEdges}
+#desk[data-post]{
+  --p:#97e5cb;--low:#9ac3b8;--w:#fff1cf;--g:#ffc777;
+  background:radial-gradient(ellipse at 38% 38%,#133b38,#071e23 80%);letter-spacing:0
+}
+#desk[data-post] .terminal{gap:11px}
+#desk[data-post] .terminal .mark{width:148px;height:123px;color:inherit}
+#desk[data-post] .terminal b{font-size:78px;letter-spacing:5px}
+#desk[data-post] .terminal[data-tray=letter]{
+  color:var(--g);background:radial-gradient(ellipse at 50% 32%,#80482f91,#2c2424);box-shadow:inset 0 0 0 7px #ffcd7b96
+}
+#desk[data-post] .terminal[data-tray=letter] .mark{filter:drop-shadow(0 0 13px #ffbc57aa)}
+#desk[data-post] .terminal[data-tray=alert]{color:#ffb071}
+#desk[data-post] .terminal[data-tray=sent]{color:#96daeb}
+#desk[data-post] .top{gap:11px}
+#desk[data-post] .top .mark{color:var(--g)}
+#desk[data-post] .byline{font-size:23px;color:var(--w)}
+#desk[data-post] .top small{color:var(--low);font-size:20px;white-space:nowrap}
+#desk[data-post] [data-op=rack]{padding:4px 8px 4px 12px;border-left:2px solid #78c8aa61;font-size:21px}
+#desk[data-post] .content{gap:8px}
+#desk[data-post] .controls{font-size:23px}
+#desk[data-post] .controls .primary{padding:7px 17px;box-shadow:inset 0 -3px #8f5c2f66}
+#desk[data-post] .controls .primary:active{box-shadow:inset 0 3px #0e2d3780}
+#desk[data-post] .keyrow kbd{font:600 19px/1.35 Consolas,monospace;color:var(--low)}
+#desk[data-post] textarea,#desk[data-post] .brief{
+  flex:1;padding:8px 13px;border-left:4px solid var(--p);min-height:0;
+  background:#06191db8;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;
+  font-size:23px;line-height:1.45;scrollbar-color:#77baa8 #0a2427
+}
+#desk[data-post] textarea:focus{border-left-color:var(--g)}
+#desk[data-post] .brief{max-height:132px;touch-action:pan-y;user-select:text}
+#desk[data-post] .title{font-size:29px;letter-spacing:1px}
+#desk[data-post] .receipt{
+  flex:1;min-height:0;padding:9px 23px 10px 19px;
+  background:linear-gradient(112deg,#22544a,#143739);
+  display:flex;flex-direction:column;gap:8px;border-left:4px solid var(--g);
+  mask:radial-gradient(circle at 100% 50%,transparent 4px,#000 4.5px) right/100% 17px repeat-y
+}
+#desk[data-post] .receipt-head{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:0 4px 7px 0;border-bottom:2px dashed #8de2c079
+}
+#desk[data-post] .receipt small{color:var(--p);font-size:19px}
+#desk[data-post] .receipt .title{font-size:27px}
+#desk[data-post] .receipt .copy{
+  min-height:0;max-height:none;overflow:hidden;line-height:1.44;font-size:22px;
+  color:#d5f1e2;user-select:text;white-space:normal;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3
+}
+#desk[data-post] .receipt .seal{
+  display:flex;align-items:center;flex-direction:column;padding:2px 10px;line-height:1.1;
+  font-size:23px;color:#a6f6bf;transform:rotate(-4deg);border:2px solid currentColor
+}
+#desk[data-post] .receipt .seal span{font-size:18px;border-top:1px solid currentColor}
+#desk[data-post] .receipt .miss{color:#ffba94}
+#desk[data-post] .receipt .seal:is(:hover,:focus-visible){color:#072324}
+
+/* Translucent projection. The hand-off signal replaces a second copy of
+   the written report. Only the table has decision controls. */
+#halo[data-projector] .top{gap:11px;letter-spacing:0;white-space:nowrap}
+#halo[data-projector] .top .mark{color:#a7fff5}
+#halo[data-projector] .handoff{display:flex;align-items:center;gap:29px;padding-inline:24px}
+#halo[data-projector] .handoff .mark{width:110px;height:91px}
+#halo[data-projector] .handoff .copy{margin-top:11px;user-select:text}
+#halo[data-projector] .brief{user-select:text;touch-action:pan-y;max-height:3.1em}
+#halo[data-projector] .hint{letter-spacing:0}
+#halo[data-projector] .keyrow small{white-space:nowrap}
+#halo[data-projector] .controls:has([data-op=cancel]) button:last-child{width:142px;padding-inline:8px;white-space:nowrap}
+#halo[data-projector] .controls [data-op=cancel]{color:#ffcca7}
+#halo[data-projector] .controls [data-op=cancel]:is(:focus-visible,:hover){color:#062333}
+
+/* The right-hand unit remains a separate patch panel. */
+#rack[data-lines]{
+  --low:#9fbfc6;background:linear-gradient(125deg,#183842,#0c1e28);
+  letter-spacing:0;text-shadow:0 0 5px #93f4fd33
+}
+#rack[data-lines] .top strong{color:#a5e0e6}
+#rack[data-lines] .content{gap:12px}
+#rack[data-lines] .line-status{display:flex;gap:14px;align-items:center;font-size:22px;color:var(--w)}
+#rack[data-lines] .line-status:before{content:'';width:14px;height:14px;background:#8bf1bb;box-shadow:0 0 10px #81facaae}
+#rack[data-lines] [data-patch=waiting]:before{background:var(--g);box-shadow:0 0 10px #ffbd72a1}
+#rack[data-lines] .line-status:after{content:'';height:5px;flex:1;background:repeating-linear-gradient(90deg,#628e96 0 6px,transparent 6px 12px)}
+#rack[data-lines] .row{padding:11px 15px;min-height:53px;background:#081925a8;border:1px solid #91afba3d}
+#rack[data-lines] .row b{border-right:1px solid #8cc4ce54;min-width:85px}
+#rack[data-lines] .row span{padding-left:12px;font-size:23px;white-space:normal;overflow-wrap:anywhere;line-height:1.27}
+#rack[data-lines] [data-op=model] span{word-break:break-all}
+#rack[data-lines] .row i{font-style:normal}
+#rack[data-lines] .row:disabled{opacity:.79}
+#rack[data-lines] .row:is(:hover,:focus-visible){background:var(--p);color:#082330}
+#rack[data-lines] .row:is(:hover,:focus-visible) *{color:#082330}
+#rack[data-lines] .copy{font-size:22px;user-select:text}
+#rack[data-lines] .choices button{min-height:39px}
+#rack[data-lines] .choices button:focus-visible{outline:2px solid var(--g);outline-offset:-2px}

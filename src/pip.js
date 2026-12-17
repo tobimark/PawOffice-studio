@@ -111,7 +111,7 @@ export const stops={
   run:[4.17,1.34,5.93,1.12],
   rover:[-3.14,1.52,10.22,-1.03],
   kite:[2.89,1.10,10.18,1.08],
-  report:[-2.28,2.61,9.28,.63]
+  report:[-2.92,2.64,9.32,.63]
 }
 const arc=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 export function escort(){

@@ -98,7 +98,15 @@ export function medusa(stage){
   body.add(gem)
   const heart=glow(body,0,1.18,0,0xff9836,1.03,.86)
   const atmosphere=glow(body,0,1.05,0,0x47f8ff,3.8,.134)
-  const pool=glow(root,0,.023,0,0x4decff,3,.43)
+  // The emitter is a pool of light lying on the circular glass. A sprite
+  // would turn to face the lens and intersect it along a straight chord.
+  const pool=new T.Mesh(new T.PlaneGeometry(2.36,2.36),new T.MeshBasicMaterial({
+    map:heart.material.map,color:0x4decff,transparent:true,opacity:.43,
+    depthWrite:false,blending:T.AdditiveBlending
+  }))
+  pool.rotation.x=-PI/2
+  pool.position.y=.045
+  signal.add(pool)
   const hoop=new T.Mesh(new T.RingGeometry(1.032,1.052,96),light(0x52dbfd,.66))
   hoop.rotation.x=-PI/2;hoop.position.y=.054
   signal.add(hoop)
@@ -139,7 +147,7 @@ export function medusa(stage){
     uniforms.heightPx.value=stage.rt.height
     uniforms.strength.value=T.MathUtils.damp(uniforms.strength.value,focus?.23:signal.visible?.55:1,6,dt)
     pool.material.color.copy(tone)
-    pool.material.opacity=(signal.visible?.32:.078)*(1+.15*sin(t*1.3))
+    pool.material.opacity=.32*(1+.15*sin(t*1.3))
     if(!signal.visible){
       body.scale.setScalar(.014)
       return

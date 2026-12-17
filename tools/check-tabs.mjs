@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {listen} from '../src/server.mjs'
 import {describeFile,seed,fixed,testSignal} from '../src/beacon.js'
 
-const dir=new URL('../src/evidence/p1/two-tabs/',import.meta.url)
+const dir=new URL('../src/evidence/p2/two-tabs/',import.meta.url)
 mkdirSync(dir,{recursive:true})
 const dest=s=>fileURLToPath(new URL(s,dir))
 const data={source:'In-memory controller test. Two local tabs sharing the same session, no CLI or model.',sequence:[],navigation:[],responses:[],errors:[]}
@@ -60,15 +60,18 @@ for(const [i,p] of both.entries()){
 const wait=ms=>a.waitForTimeout(ms)
 const see=(p,s)=>p.locator(s).first().waitFor({state:'visible'})
 const hit=(p,k)=>p.locator('.near [data-op='+k+']').first().click()
-const guide=(p,k)=>p.locator('#pip-guide [data-guide='+k+']').click()
 const expect=async s=>Promise.all(both.map(p=>see(p,'body[data-status='+s+']')))
 const ready=p=>see(p,'#halo.near [data-ready]')
+const cueSelector='#pip-keys [data-go=work]'
 const shot=async(p,name)=>{
   const details=await p.evaluate(()=>({title:document.title,status:document.body.dataset.status,place:document.body.dataset.shot,
-    pip:document.body.dataset.pip,flight:document.body.dataset.pipFlight,helper:document.querySelector('#pip-guide:not([hidden]) p')?.textContent??''}))
+    pip:document.body.dataset.pip,flight:document.body.dataset.pipFlight,
+    voice:document.querySelector('#voice:not([hidden])')?.textContent??'',
+    cue:document.querySelector('#pip-keys [data-go=work]:not([hidden])')?.textContent??''}))
+  assert(await p.locator('#pip-guide').isHidden(),'Unexpected guide at '+name)
   data.navigation.push({name,ms:ms(),...details})
   await p.screenshot({path:dest(name+'.png')})
-  console.log(name,details.title,details.place,details.helper)
+  console.log(name,details.title,details.place,details.voice,details.cue)
   return details
 }
 const checkBoth=async()=>{
@@ -79,39 +82,54 @@ try{
   for(const p of both){
     await p.goto(app.origin)
     await see(p,'body[data-status=idle]')
-    await see(p,'#pip-guide')
+    await see(p,'#voice b:text-is("皮普")')
+    assert(await p.locator('#pip-guide').isHidden())
   }
   await checkBoth()
-  await b.keyboard.press('8')
-  await b.waitForSelector('body[data-shot=run]')
-  await a.keyboard.press('2')
-  await see(a,'#desk.near')
+  for(const p of both){
+    await p.keyboard.press('2')
+    await see(p,'#desk.near')
+  }
+  const unsent='另一页未寄出的任务\n第 8 拍为什么提前亮了？'
+  await b.locator('#brief').fill(unsent)
   await hit(a,'start')
   await expect('permission')
   await ready(a)
   assert.equal(turns,0)
+  // Both tabs were writing at the desk. Only the sending tab can launch
+  // an escort, even though the preflight arrives over the same event feed.
+  const other=await shot(b,'00-other-desk')
+  assert.equal(other.place,'desk')
+  assert.equal(await b.locator('#desk [data-op=approve]').count(),0)
+  await b.keyboard.press('8')
+  await b.waitForSelector('body[data-shot=run]')
+  await see(b,cueSelector)
   const first=await shot(b,'01-other-seat')
   assert.equal(first.place,'run')
   assert.match(first.title,/等你确认发送/)
-  assert.match(first.helper,/确认发送/)
+  assert.match(first.cue,/确认委托/)
   await hit(a,'approve')
   await expect('working')
   assert.equal(turns,1)
-  await see(a,'#pip-guide[data-kind=slow]')
+  // Stay at the projection after approving, then choose to see the room.
+  await see(a,'#halo.near .seat')
+  await hit(a,'back')
+  await see(a,'#voice:has-text("还没收到新回报")')
   const elapsed=ms()-data.sequence.find(e=>e.state==='working').ms
   assert(elapsed>=19000)
   const prompt=await shot(a,'02-quiet-interval')
-  assert.match(prompt.helper,/还没收到新回报/)
+  assert.equal(prompt.place,'room')
+  assert.match(prompt.voice,/皮普.*还没收到新回报/)
   assert.equal(await b.locator('#pip-guide').isVisible(),false)
+  assert.equal(await b.locator('#voice').isVisible(),false)
   const answer=run.ask(question)
   await expect('question')
-  await see(b,'#pip-guide[data-kind=ask]')
+  for(const p of both)await see(p,cueSelector)
   const cue=await shot(b,'03-question')
   assert.equal(cue.place,'run')
   assert.match(cue.title,/等你答复/)
-  assert.match(cue.helper,/需要你来选/)
-  await guide(b,'halo')
-  await a.keyboard.press('3')
+  assert.match(cue.cue,/答复米卡/)
+  for(const p of both)await p.locator(cueSelector).click()
   await Promise.all(both.map(ready))
   await b.locator('#halo .other').fill('保留在第二个标签里的草稿')
   await a.locator('#halo input[value="0"]').check()
@@ -120,11 +138,9 @@ try{
   assert.deepEqual(result.answers,[['修复']])
   await expect('working')
   await b.locator('#halo .other').waitFor({state:'detached'})
-  // Wait for the return camera to settle before the next request.
-  await wait(1600)
+  for(const p of both)await see(p,'#halo.near .seat')
   const decision=run.ask(edit)
   await expect('approval')
-  for(const p of both)await p.keyboard.press('3')
   await Promise.all(both.map(ready))
   await shot(b,'04-second-ready')
   delay=true
@@ -147,8 +163,11 @@ try{
   for(const p of both){
     assert.match(await p.title(),/米卡工作中/)
     assert.equal(await p.locator('#halo [data-op=approve]').count(),0)
+    await see(p,'#halo.near .seat')
   }
   await shot(b,'05-stale-ignored')
+  await a.keyboard.press('1')
+  await see(a,'body[data-shot=room]')
   run.report({status:'merging',
     children:[{id:'a',role:'Wisp',description:'看规则',status:'done',note:'已回报'}],
     calls:[{id:'a',kind:'Agent',status:'done',origin:'demo',label:'看规则',actor:'Mica'},
@@ -156,18 +175,33 @@ try{
   initial.test=testSignal(initial.files[0].after)
   run.resolve({summary:'为测试窗口同步，模拟拒绝写入。'})
   await expect('complete')
-  await Promise.all(both.map(p=>see(p,'#pip-guide[data-kind=notice]')))
+  await see(a,'#voice b:text-is("米卡")')
+  await see(a,cueSelector)
+  await see(b,'#halo.near [data-op=desk]')
   for(const [i,p] of both.entries()){
     const receipt=await shot(p,i===0?'06-a-done':'07-b-done')
-    assert.match(receipt.helper,/写入已拒绝/)
+    assert.equal(receipt.place,i===0?'room':'halo')
     assert.match(receipt.title,/查收结果/)
-    await guide(p,'results')
+    if(i===0){
+      assert.match(receipt.voice,/^米卡.*写入已(取消|拒绝)/)
+      assert.match(receipt.cue,/回执/)
+      await p.locator(cueSelector).click()
+    }else await hit(p,'desk')
+    await see(p,'#desk.near [data-op=results]')
+    assert.match(await p.locator('#desk').innerText(),/已拒绝写入/)
+    await hit(p,'results')
     await see(p,'#reader .answer')
     const visible=await p.locator('#reader').innerText()
     assert(!visible.includes('保留在第二个标签里的草稿'))
     assert.match(visible,/1\s*\/\s*4/)
   }
   await shot(b,'08-proof')
+  for(const p of both){
+    await p.keyboard.press('Escape')
+    await hit(p,'compose')
+    assert.equal(await p.locator('#brief').inputValue(),p===b?unsent:'')
+  }
+  await shot(b,'09-draft')
   assert.equal(turns,1)
   assert.equal(initial.files[0].after,seed)
   assert.equal(initial.test.passed,1)

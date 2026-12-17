@@ -5,7 +5,7 @@ import {observations,testTool,visible} from './observations.mjs'
 import {nativeArgs,permission} from './claude.mjs'
 import {testSignal,seed,fixed} from './beacon.js'
 import {stationFor} from './roles.js'
-import {guidance,pointAt} from './directions.js'
+import {guidance,pointAt,workLink,cueFor} from './directions.js'
 
 const init={type:'system',subtype:'init',model:'test/model'}
 const done={type:'result',is_error:false,subtype:'success',result:'完成'}
@@ -197,6 +197,10 @@ test('断线、超时、线路故障及验证失败要有不同的返程，旧�
     const state={...task,issue}
     const card=guidance(state)
     assert.equal(card.target,where)
+    assert.equal(workLink(state)[0],where)
+    const [speaker,line]=cueFor(state,card.kind)
+    assert.equal(speaker,'Mica')
+    assert.match(line,({desk:/桌边/,run:/错拍/,rack:/机架/,halo:/投影台/})[where])
     assert.match(card.text,words)
     assert.equal(guidance(state,{lost:true}).kind,'lost')
   }

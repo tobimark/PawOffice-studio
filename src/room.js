@@ -17,6 +17,7 @@ import {hotspots} from './engine/controls.js'
 import {quietRoom} from './sound.js'
 import {medusa} from './medusa.js'
 import {assistant,stops} from './pip.js'
+import {courier} from './post.js'
 import {guide} from './guide.js'
 import {seatState} from './signals.js'
 import {instrumentsFeed} from './programme.js'
@@ -46,8 +47,9 @@ export async function createRoom({pack,onPick,review,onPreference}){
   const captain=walkway(stage,actors.roots[0])
   const staff=extensions(stage),body=wardrobe(stage)
   const pip=assistant(stage,actors.roots[0].getObjectByName('Mica'))
+  const post=courier(stage.pip)
   const voice=speech(stage,{...staff.marks,Mica:body.marks,pip:[stage.pip]})
-  const helper=guide(stage,pip,{navigate:onPick,sound,quiet:voice.hush,onPreference})
+  const helper=guide(stage,pip,{navigate:onPick,sound,voice,onPreference})
   const bird=stage.resources.Rivet.scene
   bird.scale.setScalar(.32)
   bird.position.set(-5.232,1.23,-.24)
@@ -160,7 +162,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       if(change&&status==='complete'){
         const passed=job.project?.test?.ok
         body.emote(passed?'yes':'no')
-        voice.say('Mica',passed?'试机通过了。':'这轮结束了，来看记录吧。',s.t,2)
+        voice.hush()
       }
       if(change&&status==='failed'){body.emote('no');voice.hush()}
       if(change&&status==='cancelled')voice.hush()
@@ -224,7 +226,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       if(frame.name==='pair'||frame.name==='journey')frame.aim('room',1.25)
     }
     if(document.body.dataset.visit!==visit)document.body.dataset.visit=visit
-    helper.tick(s,frame.settled)
+    helper.tick(s,frame.settled,captain.home)
     if(review&&s.guide)review.adjust(s.guide)
     pose.elapsed=drawing?s.t-drawAt:age
     pose.phase='rest'
@@ -290,6 +292,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
     actors.tick(pose,dt)
     captain.tick(dt,job,performing,s.q)
     if(!dt)pip.tick(s,0)
+    if(job.kind==='code')post.tick(s,dt,status,pip.flight.target)
     body.tick(dt,job,s)
     staff.tick(s,dt)
     jelly.tick(s.t,frame.name==='halo',dt)
@@ -319,7 +322,6 @@ export async function createRoom({pack,onPick,review,onPreference}){
     if(job.kind==='code')broadcast(s,job)
     stage.draw(s.t)
     glass.draw(frame.name,frame.settled,s.t)
-    helper.draw()
     voice.tick(s,frame.settled&&!helper.talking)
   }
   await report(.57,'接通工作台')
@@ -337,6 +339,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   hot.targets.splice(0,hot.targets.length,...hot.targets.filter(n=>n!==bird))
   body.attach(hot)
   glass.attach(hot)
+  post.attach(hot)
   staff.attach(hot)
   hot.targets.push(jelly.hood)
   hot.roots.set(jelly.hood,'halo')
@@ -352,6 +355,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   function unlock(){if(!s.muted)sound.unlock()}
   function pick(key){
     if(!frame.settled)return
+    if(helper.manual)helper.prompt(false)
     if(!key)return onPick('back')
     const actor=crewIds.indexOf(key)
     if(actor>=0||stationFor(key)){
@@ -368,6 +372,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
       if(!s.freight)staff.emote('Forge','inspect')
       return
     }
+    if(key==='letter')return onPick(needsDecision(job)?'halo':'desk')
     if(key==='pip'){
       if(job.kind==='code'&&frame.name!=='duo'){
         friends.stop()

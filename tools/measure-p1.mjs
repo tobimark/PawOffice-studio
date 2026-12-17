@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import {file,hash} from '../src/page.mjs'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
-const html=file('../Workshop.html'),root=file('evidence/p1/')
+const html=file('../Workshop.html'),root=file('evidence/p2/')
 mkdirSync(root,{recursive:true})
 const soak=process.argv.includes('--soak')
 const full=process.argv.includes('--native')
@@ -109,7 +109,7 @@ try{
     await capture('desk-'+i,async()=>{
       await key('2');await ready('desk')
       if(i){
-        await hit('new');await ready('halo');await hit('yes')
+        await hit('new');await ready('desk');await hit('yes')
         await status('idle');await ready('desk')
       }
       for(let j=0;j<mode;j++)await hit('example')
@@ -119,6 +119,7 @@ try{
     })
     await capture('crew-'+i,async()=>{
       await hit('approve');await status('working')
+      if(!(i%2))await hit('back')
       if(i%2){await key('6');await wait(3000);await key('1')}
       if(mode===1){
         await status('question');await key('3');await ready('halo')
@@ -131,7 +132,7 @@ try{
       await key('3');await ready('halo');clocks?.mark('halo-ready-'+i);await wait(1200)
       await hit('diff');clocks?.mark('diff-ready-'+i);await wait(1200)
       await key('Escape');await wait(300)
-      await hit('approve');await status(mode===2?'failed':'complete')
+      await hit('approve');await key('1');await status(mode===2?'failed':'complete')
       await wait(2000)
     })
     await capture('delivery-'+i,async()=>{

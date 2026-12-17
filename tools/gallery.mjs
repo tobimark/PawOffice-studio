@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
 import {file,page} from '../src/page.mjs'
 import {recordedTakes} from './rehearsals.mjs'
 import assert from 'node:assert/strict'
-const dir=file('evidence/p1/')
+const dir=file('evidence/p2/')
 mkdirSync(dir,{recursive:true})
 const url=path=>new URL(path,dir)
 const read=path=>JSON.parse(readFileSync(url(path),'utf8'))
@@ -16,7 +16,7 @@ const study=[
 const tutorial=[
   ['01-hello','皮普来接你'],['03-team','找伙伴'],['05-forge','听懂装配线'],['08-air','调整提醒'],
   ['14-signal','近景收到请求'],['17-fault','试机失败'],['19-diagnosis','找出第一个错拍'],['20-retry','调整委托'],
-  ['24-result','修好以后'],['26-screen','看灯塔亮起来']
+  ['22-second','核对改动'],['23-correct','看增删签'],['24-result','米卡回桌'],['24-mail','查收回执'],['26-screen','看灯塔亮起来']
 ]
 const clips=[]
 function add(name,title,lead,shots,isLive){
@@ -50,7 +50,7 @@ function add(name,title,lead,shots,isLive){
 add('claude-tour','跟皮普做真实委托','从桌边第三个示例出发。让皮普解释范围、找伙伴、看完整问题和待批差异。',[
   ['04-escort','飞到中央台'],['05-scope','先问清权限'],['05-before','查看初始样例'],['06-crew','米卡派遣'],
   ['06-scout','去看伙伴'],['08-hint','请皮普解释'],['08-details','核对完整问题'],['10-wait','琥珀色眼灯'],
-  ['11-edit','待批改动'],['12-diff','看完整差异'],['14-summary','查收结果'],['15-tests','实测波形'],
+  ['11-edit','待批改动'],['12-diff','看完整差异'],['13-receipt','回桌收件'],['14-summary','看答复'],['15-tests','实测波形'],
   ['16-files','核对文件'],['17-beacon','看信标']
 ],true)
 add('pip','皮普的故障导览','从找伙伴和校准开始。保留手头的近景，转去看失败的试机，修好同一份信标。',tutorial,false)
@@ -96,7 +96,7 @@ footer{padding-top:12px;border-top:1px solid #29505a;font-size:14px}
 @media(max-width:540px){nav button{font-size:14px}#shots{grid-template-columns:1fr}#jump button{font-size:13px;gap:8px}time{font-size:12px}}
 </style></head>
 <body>
-<header><div><div class="tag">PAWOFFICE STUDIO　/　P1</div><h1>潮汐工坊 · 试玩实录</h1></div>
+<header><div><div class="tag">PAWOFFICE STUDIO　/　07</div><h1>潮汐工坊 · 试玩实录</h1></div>
 <div id="visits"><span>3D 实测回放 · 只读</span>
 <a href="Review-Workshop.html#track=take&amp;at=30000&amp;hold&amp;shot=halo&amp;fold">看两席接单</a>
 <a href="Review-Workshop.html#track=audit&amp;at=65050&amp;shot=room&amp;fold">跟皮普回台</a>
@@ -108,7 +108,7 @@ footer{padding-top:12px;border-top:1px solid #29505a;font-size:14px}
 <div class="between"><span id="meta"></span><a id="raw">打开原片 ↗</a><a id="log">查看记录 ↗</a></div>
 <p id="note"></p>
 <div id="proof" hidden><h2>实测之后，皮普多做了一次核对</h2>
-<p>录像里，米卡把第 3 行说成第 4 行，又把 tick=7 说成第 7 拍。新版用文件差异与实测波形独立计算，保留了原答复。下方是同一场任务在新版里的只读回放。</p>
+<p>在另一次实测中，米卡把第 3 行说成第 4 行，又把 tick=7 说成第 7 拍。皮普用文件差异与实测波形独立计算，保留了原答复。下方是那次任务的只读回放。</p>
 <a href="lab/audit-facts.png">原话与核对结果 ↗</a><a href="lab/audit-diff.png">行号与差异 ↗</a><a href="lab/audit-file.png">实际文件 ↗</a></div>
 </div><aside><h2 id="title"></h2><p id="lead"></p><div id="jump" aria-label="跳到片段"></div></aside></main>
 <section><h2>运行画面</h2><p>点开查看 1920 × 1080 原图。</p><div id="shots"></div></section>

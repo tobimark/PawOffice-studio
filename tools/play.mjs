@@ -24,7 +24,7 @@ const vanilla=live&&option('default')
 if(vanilla&&consult)throw Error('Choose a single prompt.')
 if(live&&fixture)throw Error('Choose a single mode.')
 const source=live?'claude':fixture?'fixture':'rehearsal'
-const target=file('evidence/p1/'+source+(tour?'-tour':example?'-desk':consult?'-team':vanilla?'-default':'')+'/')
+const target=file('evidence/p2/'+source+(tour?'-tour':example?'-desk':consult?'-team':vanilla?'-default':'')+'/')
 mkdirSync(target,{recursive:true})
 const dest=name=>fileURLToPath(new URL(name,target))
 const model=live?localModels().defaultModel:'claude-sonnet-4-6'
@@ -77,9 +77,10 @@ try{
   assert.equal(await page.locator('body').getAttribute('data-source'),source)
   await film?.start()
   await shot('01-arrival',550)
-  await choose('#pip-guide')
+  await choose('#voice b:text-is("皮普")')
+  assert(await page.locator('#pip-guide').isHidden())
   await shot('02-guide',1480)
-  await guide('desk')
+  await page.locator('[data-go=work]').click()
   await see('desk')
   assert(await page.locator('#desk .top').evaluate(e=>{
     const name=e.querySelector('.byline')
@@ -121,6 +122,8 @@ try{
   await milestone('working')
   if(live&&film)for(let i=0;i<32&&!states.at(-1)?.children.length&&states.at(-1)?.status==='working';i++)await wait(250)
   await shot('06-crew',2470)
+  if(await page.locator('#halo.near .seat').count())await hit('back')
+  await wait(1400)
   const activeSeat=stationFor(states.at(-1)?.children.find(c=>c.status==='running'&&c.role)?.role)
   if(live&&film&&activeSeat){
     await key('h')
@@ -136,7 +139,7 @@ try{
   if(fixture||consult){
     await milestone('question')
     await shot('07-question',1800)
-    await guide('halo')
+    await page.locator('[data-go=work]').click()
     await see('halo')
     await shot('08-answer',320)
     const questions=states.at(-1).gate.questions
@@ -169,6 +172,7 @@ try{
     }
     await linger(1250)
     await hit('approve')
+    await key('1')
   }
   await milestone('approval')
   await shot('09-summon',430)
@@ -180,7 +184,7 @@ try{
     if(example&&s.gate.preview.after===seed.replace('tick % 7','tick % 8'))accepted=s.gate.preview.after
     assert.equal(s.gate.preview.after,accepted)
   }
-  await guide('halo')
+  await page.locator('[data-go=work]').click()
   await see('halo')
   await shot('11-edit',880)
   await linger(2150)
@@ -196,9 +200,13 @@ try{
   await key('Escape')
   await page.locator('#reader').waitFor({state:'hidden'})
   await hit('approve')
+  await key('1')
   await milestone('complete')
   await shot('13-done',2560)
-  await guide('results')
+  await page.locator('[data-go=work]').click()
+  await see('desk')
+  await shot('13-receipt',450)
+  await hit('results')
   await choose('#reader')
   await shot('14-summary',430)
   await linger(3300)

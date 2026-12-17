@@ -8,7 +8,7 @@ import {listen} from '../src/server.mjs'
 import {file} from '../src/page.mjs'
 import {recordedTakes} from './rehearsals.mjs'
 const all=process.argv.includes('--all')
-const dir=file('evidence/p1/lab/')
+const dir=file('evidence/p2/lab/')
 mkdirSync(dir,{recursive:true})
 const take=recordedTakes()
 const app=await listen({backend:'archive',lab:true,take})
@@ -104,6 +104,10 @@ try{
   assert.match(await page.locator('#lab-mode').innerText(),/实测回放/)
   assert.match(await page.locator('#halo .top').innerText(),/回放 · 实测/)
   assert(await page.locator('#halo [data-op=approve]').isDisabled())
+  await page.locator('#halo [data-op=diff]').focus()
+  await page.keyboard.press('h')
+  await page.locator('#pip-guide [data-guide=hide]').click({timeout:4000})
+  assert(await page.locator('#pip-guide').isHidden())
   await shot('recorded')
   await page.evaluate(()=>{PawReview.fold();PawReview.play('take',30000,true)})
   await wait(400)
