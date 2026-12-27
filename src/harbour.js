@@ -48,7 +48,7 @@ export function receiver(){
   p.fillStyle='#15374a';p.fillRect(0,100,256,44)
   let frame=-1,previous
   return (s,job)=>{
-    if(s.screen!==4||!job.project?.test?.actual.length){previous=null;return}
+    if(s.screen!==4||!job.project?.test?.actual?.length){previous=null;return}
     if(!tube){
       tube=document.getElementById('kinescope')
       if(!tube)return

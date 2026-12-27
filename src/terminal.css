@@ -82,6 +82,37 @@ body[data-shot=body] #pip-guide{top:auto;bottom:18px;max-height:53vh}
 #desk .brief{max-height:88px;overflow:auto;overflow-wrap:anywhere}
 #desk .keyrow .file-link{font-size:21px;color:var(--p)}
 #desk .keyrow .file-link:hover{color:#071e28}
+#desk[data-post] button.mount{
+  display:flex;align-items:center;gap:9px;border:2px solid #649889;padding:5px 10px;
+  font-size:21px;color:var(--w);box-shadow:inset 0 -3px #163733
+}
+#desk[data-post] button.mount:is(:hover,:focus-visible){color:#071e28}
+#desk[data-post] .mount .mark,#desk[data-post] .cartridge .mark{width:25px;height:21px}
+#desk[data-post] .cartridge .tap{min-width:0;color:var(--w);font-size:24px}
+#desk[data-post] .cartridge .tap:is(:hover,:focus-visible){color:#071e28}
+#desk[data-post] .cartridge .mark{display:inline-block;vertical-align:-2px;margin-right:12px}
+#desk[data-post] .job-error{
+  overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;max-height:2.8em;
+  line-height:1.35;color:#ffca9a;font-size:20px
+}
+#desk[data-post] .receipt-head>.tap{min-width:0}
+#desk[data-post] .receipt-head small{display:block;overflow:hidden;text-overflow:ellipsis}
+#desk[data-post] .receipt .seal{flex:none;white-space:nowrap}
+#desk[data-post] .controls:has(.mount){gap:5px}
+#desk[data-post] .controls:has(.mount) button:not(.primary){padding-inline:7px}
+#desk[data-post] .controls:has([data-op=verify]){gap:4px;font-size:22px}
+#desk[data-post] .controls:has([data-op=verify]) button:not(.primary){padding-inline:7px}
+#desk[data-post] [data-op=verify]{color:var(--w);border:2px solid #649889}
+#desk[data-post] [data-op=verify]:is(:hover,:focus-visible){color:#071e28}
+#halo .model-line{display:flex;min-width:0;white-space:nowrap}
+#halo .model-line strong{min-width:0;margin-inline:7px;color:var(--w)}
+#halo .check-list{
+  min-height:0;max-height:141px;padding:7px 12px;border-left:3px solid var(--p);
+  background:#06171f99;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
+  font:600 21px/1.42 Consolas,"Microsoft YaHei UI",monospace;letter-spacing:0;
+  touch-action:pan-y;user-select:text;scrollbar-color:#75dbc9 #071d28
+}
+#halo .check-list:focus-visible,#desk .job-error:focus-visible{outline:2px solid var(--g)}
 #halo .snippet{
   padding:10px 12px;max-height:143px;overflow:auto;
   background:#06171fea;user-select:text;touch-action:pan-y;
@@ -127,7 +158,7 @@ body.reading #kinescope .scan-glass{opacity:.42}
 }
 #reader header,#reader nav,#reader footer{display:flex;align-items:center;gap:12px;flex-shrink:0}
 #reader header{color:var(--cyan);font-size:13px;border-bottom:1px dashed #396374;padding-bottom:5px}
-#reader header b{white-space:nowrap}
+#reader header b{white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
 #reader header b::before{content:'▣  ';color:var(--gold)}
 #reader header small{font-size:12px}
 #reader header button{margin-left:auto;margin-right:90px;white-space:nowrap;color:var(--gold);padding:2px}
@@ -183,6 +214,9 @@ body.reading #kinescope .scan-glass{opacity:.42}
 #reader li small{grid-column:1/-1;font-family:Consolas,"Microsoft YaHei UI",monospace}
 #reader ol{list-style:none;padding:0}
 #reader summary{cursor:pointer;padding:9px 0}
+#reader .source-sheet{border-top:1px solid var(--line)}
+#reader .source-sheet summary{color:var(--white);font-family:Consolas,"Microsoft YaHei UI",monospace}
+#reader .source-sheet summary:is(:focus-visible,:hover){color:var(--gold)}
 @media(max-width:1000px){
   #reader{font-size:17px}
   #reader header,#reader nav button{font-size:15px}

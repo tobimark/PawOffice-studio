@@ -18,7 +18,8 @@ function tabSignal(){
   icon.type='image/svg+xml'
   let tone
   return (job,source,lost)=>{
-    const status=job.replay?'':lost?'连接中断':tabLabels[job.status]||(active(job)?'米卡工作中':'')
+    const status=job.replay?'':lost?'连接中断':job.gate?.kind==='Check'?'等你确认试机':
+      job.gate?.kind==='Apply'?'等你核对交付':tabLabels[job.status]||(active(job)?'米卡工作中':'')
     const label=[status,source,title].filter(Boolean).join(' · ')
     if(document.title!==label)document.title=label
     const next=job.replay?'#aabccd':lost||job.status==='failed'?'#ff8b67':needsDecision(job)?'#ffc267':'#7ff6db'

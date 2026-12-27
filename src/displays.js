@@ -96,7 +96,7 @@ export function rackView(s,ui,close){
   const host=s.replay?'只读回放':local?'本地演练':online
   if(code&&ui.confirm==='configure')return pane(title('切换线路并结束会话？')+
     '<div class="copy">'+host+(local?'':'　/　'+clean(model))+'</div>'+
-    hint('换线后从初始样例开始，桌上的草稿会保留。')+
+    hint(s.delivery?'将退出工程并清空工程草稿。未交付的改动不会写回，请先核对。':'换线后从初始样例开始，桌上的草稿会保留。')+
     hint(s.source==='rehearsal'?'当前演练副本会随会话结束。':s.source==='controller'?'仅内存测试，未写入磁盘。':'当前记录将清空，已落盘的文件仍保留在本机。'),
     btn('yes','确认换线')+b('no','保留会话'))
   if(mode==='mix')return pane(b('tune','♫　'+ui.song+'　↻','row')+

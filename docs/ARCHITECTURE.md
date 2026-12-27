@@ -1,5 +1,11 @@
 # 架构与复现
 
+## 工程交付的入口
+
+在线服务在 `workshop` 注入 `deliveryMount`。目录来自本机系统选择器或命令行预选，试用工程由 `delivery-demo.mjs` 生成。工程与信标共用 Claude Code 的受限原生协议、观察器、SSE、投影台授权队列及角色调度。信标继续按单文件检查，工程按文件树指纹检查。
+
+`delivery-files.mjs` 管理文本筛选、暂存、原件冲突检查、备份和提交。`delivery-check.mjs` 在单独授权后复验副本。`delivery.mjs` 负责接续一次失败修复，将 CLI 结果和主机检查分列。验收和测试采用独立请求号。视觉层只展示事实。源码只作为转义文本显示在左墙，服务不托管生成的网页。
+
 ## 从输入到画面
 
 1. `src/page.mjs` 用 Rolldown 打包浏览器端，异步压缩 `src/assets` 内的 24 个 GLB，按输入顺序和照明表、样式、授权文本一同嵌入 HTML。`bundlePages` 在服务启动时只打包一次，按需生成的演练始终使用同版资产和普通离线入口，不包含评审室或实测片段。`build.mjs` 固定入口、路径排序与压缩参数，生成 `Workshop.html` 和 `catalog.json`。清单还覆盖 Blender 源文件、调色板、项目开发工具和锁文件。`tools/catalog-check.mjs` 按字节核对并重新打包对照。演练可以从本地文件启动。

@@ -1,10 +1,58 @@
 # 潮汐工坊交接
 
+## 皮普的签名
+
+双击 [PawOffice-Intro.html](PawOffice-Intro.html) 看独立片头。六枚工位徽章围住爪印，皮普翻身逐列点亮暖金与深蓝的像素字标，飞过头后折回给 i 补上爪印。约 6.7 秒落定，单眼跟随鼠标。点皮普或按空格重播。系统启用减少动态效果时先显示落定画面。
+
+片头使用工作室原有的 `src/assets/Pip.glb`，笔尖装在左滑橇。用 `npm run build` 生成离线页与清单，再跑 `node tools/check-intro.mjs`。本机[静音预览](src/evidence/intro/PawOffice-Intro.mp4)和[验收记录](docs/ACCEPTANCE.md)可供比较。片头目前独立播放，接入启动流程留待体验验收。
+
+## 本机工程试用
+
+双击 [Start-Workshop.cmd](Start-Workshop.cmd)，或 `npm start` 后进入 `/#project`。工作室全景也可按 2 点「接入工程」。先选「试用工程」创建一个免安装的专注钟，再试「单独试机」。工程副本、试机、备份和写回说明见 [README](README.md) 与 [验收](docs/ACCEPTANCE.md)。`Workshop.html` 保持离线，不能打开本地工程。
+
+真实项目的适配器在 `src/delivery.mjs`。初始化时只把本机选择入口注入在线工作室。改动需跑 `npm run verify`、`npm run test:cli` 与 `npm run test:delivery`。后者使用模拟编辑和本机真实测试，不产生模型费。请勿提交 `src/.local` 中的用户工程、备份、会话或模型输出。
+
 ## 从哪里开始
 
 - 07 的可信起点是本地标签 `studio-07`，提交 `a22718d`。P1 在 `codex/p1-harbour`，交付标签为 `studio-p1`，验收源码为 `ca4dc5b`。历史美术项目仅供查阅。本仓库的构建和运行只使用仓库内的资产与 npm 依赖。
 - 07 的灯阵版可以接通主会话并分派固定岗位，不能据此证明访问了开发项目文件。离线灯阵保留在 `Workshop.html#lamp`，用于回归。P1 以“雾港信标”这份两文件工程为主入口。
 - 先读 `AGENTS.md`、`docs/PRODUCT.md` 和 `docs/AGENT_RUNTIME.md`。实际验收结论和复现方式在 `docs/ACCEPTANCE.md`。每次有新证据就修正相关结论。
+
+## 2026-12-22 · Genesis 第一阶段研究
+
+[评审入口](docs/genesis/README.md)汇集现状审计、Orca Bots 与行业调研、三条路线和研发计划。先看[手工整理的 Three.js 样报](docs/genesis/sample-release.md)。正式员工、排程和新房间均为提案。方向确认后才进入原型阶段，当前工作室仍按 P1 边界运行。
+
+## 角色实验 15–24 已全部弃用
+
+[归档](archive/studies-15-24/README.md)保留十份源模型、GLB 和动作。当前图鉴恢复到 14 位，末位为小旋。
+
+## 2026-12-21 · 小旋，十四号旋翼机
+
+[小旋](Character-Atlas.html#Rotor)只在图鉴里出现。默认连播九秒，另可分段看悬停、张望、眯眼笑、接螺栓和转身。暂停到 195 / 270，切到侧面看螺栓竖在夹爪里。[本机预览](src/evidence/rotor/Rotor.mp4) · [验收](docs/ACCEPTANCE.md)。
+
+用 Blender 5.2 在仓库根运行 `blender -b --factory-startup -P src/tools/rotor.py` 可重新生成 [Rotor.blend](src/assets/Rotor.blend) 和 [Rotor.glb](src/assets/Rotor.glb)。模型保留关节和静态眼灯，图鉴由 [rotor.js](src/rotor.js) 驱动面罩、机身、双臂和螺栓。运行 `node --test src/rotor.test.mjs` 验证接触和循环，构建后用 `node tools/check-rotor.mjs` 复看离线页。
+
+## 2026-12-21 · 泡泡，十三号表情屏
+
+在[角色图鉴](Character-Atlas.html#Pico)选 13，点机身右侧橙色双箭头或底部「切换样式」循环看果冻、点阵、贴纸。默认连播八秒，也可以单选待机、思考、眨眼、通知。暂停到 075 / 240 换款，看两颗气泡、三盏追逐的点灯和贴纸背面的省略号。
+
+机壳由 [pico.js](src/pico.js) 在首次选中时组装，弧面屏和像素表情见 [pico-face.js](src/pico-face.js)。只使用图鉴时钟和本地合成音。重建后单独跑 `node tools/check-pico.mjs` 测三款的帧时间并检查操作和试听。见[验收](docs/ACCEPTANCE.md)。
+
+## 2026-12-18 · 坩埚机械臂
+
+在[图鉴](Character-Atlas.html#Forge)选「侧面 → 伸展」，暂停拖到 038 / 067 检查缸口和腕销。坩埚使用 `Kiln.glb`，`Forge.glb` 是米卡的机体。工作室与图鉴共用 [kiln.js](src/kiln.js)。用 Blender 5.2 从仓库根执行 `blender -b --factory-startup -P src/tools/kiln.py` 可重建 `Kiln.blend` 和 GLB。改动后重跑 `node --test src/kiln.test.mjs`、构建与图鉴回归。[实拍和验收](docs/ACCEPTANCE.md)。
+
+## 2026-12-18 · 眠珠，十二号休眠舱
+
+人物已换为[简化五官的版本](src/evidence/pearl/portrait-21.png)。`src/tools/pearl_body.py` 从颈部接出新头型、闭眼线与深色发束。脸部单独柔化明暗，发束保持静止。
+
+在[角色图鉴](Character-Atlas.html#Pearl)中选 12，点「近看」观察闭眼、头顶管线和脑电屏，点「背面」看脊背接头。人物静止，光脉冲、波形、水光和气泡随图鉴时间轴播放。工作室未加载该模型。
+
+[Blender 源文件](src/assets/Pearl.blend)和[静态 GLB](src/assets/Pearl.glb)保留舱体、人形、管线、水、气泡与波形。需要从基模重新生成时，在仓库根用 Blender 5.2 执行 `blender -b --factory-startup -P src/tools/pearl.py`，会覆盖这两份文件。基模几何在仓库内，无需另下资源。图鉴动态材质见 `src/pearl.js`。构建后单独运行 `node tools/check-pearl.mjs` 复测。[图鉴实拍与验收](docs/ACCEPTANCE.md)。
+
+## 2026-12-17 · 90 秒展示片《雾港的第八拍》
+
+基于 `studio-p1-sky` 的[本机提交版](src/evidence/film/PawOffice-Studio.mp4)和[转发预览](src/evidence/film/PawOffice-Preview.mp4)已导出。22 秒起为六席内存演练，69 秒起为既有两席 Claude Code 实测的脱敏回放。片中调度、剪辑和重编配乐仅用于展示。成片在本机证据目录，不随源码分发。
 
 ## 2026-12-17 · 窗边天气台、派工全景、图鉴与雾港电台
 

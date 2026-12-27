@@ -199,7 +199,7 @@ export async function createStage(canvas,pack,qa,report) {
       gltf.scene.position.set(bench.x,0,bench.z)
       gltf.scene.scale.setScalar(bench.scale)
     }
-    materialize(gltf.scene,['Pip','Rivet','Wisp','Mica','Relay','Skiff'].includes(name),name==='Aerial')
+    materialize(gltf.scene,['Pip','Rivet','Wisp','Mica','Relay','Skiff','Rotor'].includes(name),name==='Aerial')
     scene.add(gltf.scene)
     return [name,gltf]
   })))

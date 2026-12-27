@@ -18,7 +18,7 @@
   <section id="bay">
     <canvas id="turntable" aria-label="可旋转的角色检修台"></canvas>
     <div id="slate"><span id="code"></span><h1></h1><p id="duty"></p></div>
-    <div id="camera"><button id="reset">归位</button><button id="front">正面</button><button id="side">侧面</button><button id="rear">背面</button><button id="pixel">原画</button><button id="listen" aria-pressed="false">试听</button></div>
+    <div id="camera"><button id="reset">归位</button><button id="front">正面</button><button id="side">侧面</button><button id="rear">背面</button><button id="closeup" hidden>近看</button><button id="pixel">原画</button><button id="listen" aria-pressed="false">试听</button></div>
     <div id="bodies" hidden></div>
   </section>
   <section id="deck">
@@ -28,7 +28,10 @@
       <input type="range" min="0" max="90" value="0" id="position" aria-label="动作帧">
       <output id="time">000 / 090</output><button id="speed">1×</button><button id="loop" aria-pressed="true">循环</button>
     </div>
-    <div id="panel"><div id="clips"></div><div id="hint"></div></div>
+    <div id="panel">
+      <button id="styleSwitch" hidden>切换样式 <span aria-live="polite"></span> »</button>
+      <div id="clips"></div><div id="hint"></div>
+    </div>
   </section>
 </main>
 <script>/*APP*/</script>

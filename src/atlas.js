@@ -79,15 +79,34 @@ async function boot(){
     camera.fov=Math.max(30,2*Math.atan(.31/Math.max(.35,w/h))*180/Math.PI)
     camera.updateProjectionMatrix()
   }
-  const frame=(angle=.34)=>{
+  const frame=(angle=(id()==='Pearl'?.155:.34))=>{
     orbit.target.set(0,1.21,0)
     camera.position.set(6.89*Math.sin(angle),2.93,6.89*Math.cos(angle))
+    if(id()==='Pearl')camera.position.set(5.64*Math.sin(angle),1.73,5.64*Math.cos(angle))
+    if(id()==='Pico')camera.position.set(6.25*Math.sin(angle),2.34,6.25*Math.cos(angle))
+    if(id()==='Rotor'){
+      orbit.target.set(0,1.58,0)
+      camera.position.set(6.91*Math.sin(angle),2.23,6.91*Math.cos(angle))
+    }
     orbit.update()
   }
   get('reset').onclick=()=>frame()
   get('front').onclick=()=>frame(0)
   get('side').onclick=()=>frame(Math.PI/2)
   get('rear').onclick=()=>frame(Math.PI)
+  get('closeup').onclick=()=>{
+    if(id()==='Rotor'){
+      orbit.target.set(0,1.518,0)
+      camera.position.set(.33,1.588,3.815)
+    }else if(id()==='Pico'){
+      orbit.target.set(0,1.058,0)
+      camera.position.set(0,1.12,4.39)
+    }else{
+      orbit.target.set(0,1.814,0)
+      camera.position.set(-.46,1.83,2.91)
+    }
+    orbit.update()
+  }
   get('pixel').onclick=()=>{
     pixel=pixel===1?2:1;lastW=0;get('pixel').textContent=pixel===1?'原画':'像素'
   }
@@ -98,7 +117,8 @@ async function boot(){
     rig.node.updateMatrixWorld(true)
     rig.node.traverseVisible(o=>{
       if(!o.isMesh||o.material.visible===false)return
-      if(o.isSkinnedMesh){if(fresh||!o.boundingBox)o.computeBoundingBox();temp.copy(o.boundingBox)}
+      if(o.isInstancedMesh){o.computeBoundingBox();temp.copy(o.boundingBox)}
+      else if(o.isSkinnedMesh){if(fresh||!o.boundingBox)o.computeBoundingBox();temp.copy(o.boundingBox)}
       else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();temp.copy(o.geometry.boundingBox)}
       pose.union(temp.applyMatrix4(o.matrixWorld))
     })
@@ -112,7 +132,8 @@ async function boot(){
     if(!listening||document.hidden)return
     if(sound.state==='suspended')sound.resume().catch(()=>{})
     bank.stop()
-    bank.play(sound.destination,id(),.096,0,motion.key==='no'?.84:motion.key==='yes'?1.09:1)
+    const [take,rate]=[id(),motion.key==='no'?.84:motion.key==='yes'?1.09:1]
+    bank.play(sound.destination,take,.096,0,rate)
   }
   get('listen').onclick=()=>{
     if(!sound){
@@ -125,13 +146,71 @@ async function boot(){
     else bank.stop()
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)bank?.stop()})
+  const styleSwitch=get('styleSwitch')
+  function reflectStyle(){
+    styleSwitch.hidden=!rig.display
+    if(!rig.display){delete document.body.dataset.style;return}
+    const [style,name]=rig.display.style
+    document.body.dataset.style=style
+    styleSwitch.querySelector('span').textContent=name
+  }
+  styleSwitch.onclick=e=>{
+    if(e.detail>0)styleSwitch.blur()
+    if(!rig.display)return
+    rig.display.next()
+    reflectStyle()
+    audition()
+  }
+  // Capture only presses on the selector. A drag anywhere else stays with
+  // OrbitControls, and a release off the cap cancels the change.
+  const ray=new T.Raycaster(),pointer=new T.Vector2()
+  let pressed
+  function overButton(e){
+    if(!rig.display)return false
+    const box=view.getBoundingClientRect()
+    pointer.set(2*(e.clientX-box.left)/box.width-1,1-2*(e.clientY-box.top)/box.height)
+    ray.setFromCamera(pointer,camera)
+    return rig.display.hit(ray)
+  }
+  function feedback(over){
+    view.classList.toggle('selector',over)
+    rig.display?.feedback(over,over&&!!pressed)
+  }
+  view.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||!overButton(e))return
+    e.stopImmediatePropagation()
+    pressed=e;view.setPointerCapture(e.pointerId)
+    feedback(true)
+  },true)
+  view.addEventListener('pointermove',e=>{
+    if(!rig.display)return
+    if(pressed&&Math.hypot(pressed.clientX-e.clientX,pressed.clientY-e.clientY)>8)pressed=null
+    feedback((!e.buttons||!!pressed)&&overButton(e))
+  })
+  view.addEventListener('pointerup',e=>{
+    if(pressed?.pointerId!==e.pointerId)return
+    pressed=null
+    const over=overButton(e)
+    feedback(over)
+    if(over)styleSwitch.click()
+  })
+  view.addEventListener('pointercancel',()=>{pressed=null;feedback(false)})
+  view.addEventListener('pointerleave',()=>feedback(false))
   function rewind(){
     progress=0;index=0
     rig.select(id(),shell,motion)
     measure(true)
     scale=(motion.flight?1.98:2.44)/Math.max(size.y,size.x*.81,size.z*.71,.16)
     anchor=center.clone()
+    // Frame the bolted base, not the changing silhouette of the arm.
+    // The raised tool clears the first frame's bounds during a stretch.
+    if(id()==='Forge'){
+      scale=motion.key==='stretch'?1.08:1.2
+      anchor.copy(rig.node.position)
+    }
     anchor.y=pose.min.y-(['pip','Wisp','Swell','Bell'].includes(id())?.36:.018)/scale
+    // Keep the shaft above the centre of the stand, independent of blade angle.
+    if(id()==='Rotor'){scale=1.05;anchor.set(0,-.364,0)}
     carrier.scale.setScalar(scale)
   }
   function play(on){
@@ -143,13 +222,15 @@ async function boot(){
     get('position').max=total
     for(const el of get('clips').querySelectorAll('button'))mark(el,el.dataset.clip===entry.key)
     rewind()
-    get('hint').textContent=entry.shape?'表情　/　'+rig.asset+' · '+entry.shape+'　独立查看这组表情权重。':entry.take?'资产原片　/　'+rig.asset+'.glb · '+entry.take.name+'　独立播放模型内的动画轨道。':
+    get('hint').textContent=entry.hint?entry.hint:entry.shape?'表情　/　'+rig.asset+' · '+entry.shape+'　独立查看这组表情权重。':entry.take?'资产原片　/　'+rig.asset+'.glb · '+entry.take.name+'　独立播放模型内的动画轨道。':
       (entry.category==='场景'||entry.path||entry.flight?'工作室动作　/　跟随角色展示，工位和路径环境已隐藏。':'角色动作　/　使用工作室的骨骼与关节控制。')+'　'+entry.duration.toFixed(2)+' 秒'
     document.body.dataset.clip=entry.key
     audition()
     play(true)
   }
+  const roster=get('roster')
   function select(n){
+    pressed=null;feedback(false)
     who=n
     const [key,name,duty]=castList[n]
     const rows=rig.list(key,shell)
@@ -157,8 +238,12 @@ async function boot(){
     get('slate').querySelector('h1').textContent=name
     get('code').textContent='NO. '+number(n)+'　/　'+key.toUpperCase()
     get('duty').textContent=duty+'　·　'+rows.length+' 段'
-    for(const [i,el] of [...get('roster').children].entries())mark(el,n===i)
+    for(const [i,el] of [...roster.children].entries()){
+      mark(el,n===i)
+    }
+    roster.children[n].scrollIntoView({block:'nearest'})
     get('bodies').hidden=key!=='Mica'
+    get('closeup').hidden=!['Pearl','Pico','Rotor'].includes(key)
     for(const [i,el] of [...get('bodies').querySelectorAll('button')].entries())mark(el,i===shell)
     get('clips').replaceChildren()
     const categories=new Map()
@@ -169,10 +254,10 @@ async function boot(){
         box.innerHTML='<span>'+k+'</span>'
         get('clips').append(box);categories.set(k,box)
       }
-      const el=button(categories.get(k),row.label,()=>choose(row))
+      const el=button(categories.get(k),row.label,()=>{choose(row)})
       el.dataset.clip=row.key
     }
-    choose(rows[0]);frame()
+    choose(rows[0]);reflectStyle();frame()
   }
   castList.forEach(([,name,note],i)=>{
     const el=button(get('roster'),'',()=>select(i))
@@ -199,6 +284,7 @@ async function boot(){
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='Space'&&e.target===styleSwitch)return
     const key={Space:'play',ArrowLeft:'prev',ArrowRight:'next',Home:'again'}[e.code]
     if(key){e.preventDefault();get(key).click()}
   })
@@ -215,7 +301,7 @@ async function boot(){
     }else progress=index
     last=t
     const node=rig.node,parent=node.parent
-    if(motion.flight||motion.path||motion.take&&!motion.shape||['approach','home','lever','work'].includes(motion.key)){
+    if(id()!=='Forge'&&(motion.flight||motion.path||motion.take&&!motion.shape||['approach','home','lever','work'].includes(motion.key))){
       measure();anchor.x=center.x;anchor.z=center.z
       if(motion.flight)anchor.y=center.y-1.6/scale
     }
@@ -226,7 +312,8 @@ async function boot(){
     if(parent)parent.add(node)
     else node.removeFromParent()
   }
-  select(0);draw(performance.now())
+  select(Math.max(0,castList.findIndex(([key])=>location.hash==='#'+key)))
+  draw(performance.now())
   wait.hidden=true
   renderer.setAnimationLoop(draw)
 }

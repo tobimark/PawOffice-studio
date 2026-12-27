@@ -1,4 +1,99 @@
-# P1 验收 · 雾港信标
+# 工作室验收
+
+## 2026-12-25 · 15–24 号角色实验（已弃用）
+
+以下为历史验收。全部角色及动作已移至[归档](../archive/studies-15-24/README.md)，当前图鉴仅保留前 14 位。
+
+[进入实验](../src/evidence/studies/Archived-Atlas.html#Brine) · [十人合照](../src/evidence/studies/Studies.png) · [九秒同步实拍](../src/evidence/studies/Studies.mp4) · [1080p](../src/evidence/studies/bench.png) · [1366 × 768](../src/evidence/studies/laptop.png) · [960 × 600](../src/evidence/studies/compact.png)。同屏视频逐帧采自断网 Chrome 的检修台，每人 000 至 269 帧，30 fps，2640 × 908，无声，已完整解码。本机实拍不随源码分发。
+
+| 编号与角色 | 独立动作 | 连播复看 |
+| --- | --- | --- |
+| [15 盐叔](../src/evidence/studies/Archived-Atlas.html#Brine) | 换气、扫灯、提锚、排气 | [145 帧](../src/evidence/studies/Brine.png)看沉肩后铁锚摆动 |
+| [16 柚子](../src/evidence/studies/Archived-Atlas.html#Poppy) | 上弦、起跳、递信、挥爪 | [039 帧](../src/evidence/studies/Poppy.png)看起跳和发条 |
+| [17 小芯](../src/evidence/studies/Archived-Atlas.html#Wick) | 守夜、提灯、引蛾、甩尾 | [115 帧](../src/evidence/studies/Wick.png)看灯蛾飞到眼前 |
+| [18 锦灯](../src/evidence/studies/Archived-Atlas.html#Koi) | 悬游、探食、摆尾、翻身 | [071 帧侧面](../src/evidence/studies/Koi-side.png)看分节扇尾 |
+| [19 云帆](../src/evidence/studies/Archived-Atlas.html#Manta) | 滑翔、压弯、合翼、俯冲 | [000 帧](../src/evidence/studies/Manta.png)看星图与翼尖 |
+| [20 岩卷](../src/evidence/studies/Archived-Atlas.html#Nautilus) | 守望、探头、夹两下、缩壳 | [125 帧](../src/evidence/studies/Nautilus.png)看大小钳与眼梗 |
+| [21 链斗](../src/evidence/studies/Archived-Atlas.html#Sprocket) | 待机、倒车进位、举高放稳、等花开 | [150 帧侧面](../src/evidence/studies/Sprocket-side.png)看叉臂和花箱 |
+| [22 霓光](../src/evidence/studies/Archived-Atlas.html#Iris) | 待机、找角度、对焦快门、冲印 | [196 帧](../src/evidence/studies/Iris.png)看吐出的灯塔相片 |
+| [23 苔豆](../src/evidence/studies/Archived-Atlas.html#Bud) | 待机、挥手、浇水、结果 | [139 帧](../src/evidence/studies/Bud.png)看水滴从壶嘴落进花盆 |
+| [24 星晷](../src/evidence/studies/Archived-Atlas.html#Orrery) | 守时、听风、展翅、观星 | [139 帧](../src/evidence/studies/Orrery.png)看六对飞羽和星盘 |
+
+- [动作测试](../src/studies.test.mjs)逐帧加载真实 GLB 的姿态，共 50 段、7,070 帧，含首尾。检查地板间距、有限数值、首尾相接、倒拖一致和脚架套杆。修复霓光升高时杆件脱离、岩卷钳口擦眼、苔豆壶嘴碰叶尖。未对全部网格逐三角形做碰撞检测。
+- `node tools/check-studies.mjs` 验证分册切换、标记互斥、重载、取消、鼠标选后空格暂停、键盘标记、轮播回绕与切换动作停播。逐人拖回同一帧，画面逐字节相同。断网无外部请求和控制台错误。另录制并听过 [15 至 24 号试听](../src/evidence/studies/auditions.webm)，取自工坊已有的设备和天气音。
+- [1080p 帧间隔](../src/evidence/studies/checks.json)在 1920 × 1080 视口、原画模式下，逐人预热后各测 4.6 秒，截图和试听另测。2,604 个前台间隔，各角色中位数 17.6–17.8 ms，P95 为 18.1–18.3 ms，最长 18.9 ms。小芯的灯蛾改为从灯沿起飞后，该段最长间隔从 70.8 ms 降到 18.5 ms。
+- 在 1366 × 768 下从名册进入实验，按原速[连续轮播一圈](../src/evidence/studies/tour.json)，15 至 24 号逐一播放后回到 15 号。`npm run test:atlas` 验证 24 个对象的 275 种选择组合，`npm run test:audio` 和 `npm run verify` 通过，161 项单元测试无跳过。工作室仍打包原来的 24 个运行模型，`Workshop.html` 与加角色前的 SHA-256 一致。
+
+## 独立片头 · 皮普的签名
+
+运行 `npm run build` 后执行 `node tools/check-intro.mjs`。测试解压离线页内嵌的模型，与工作室 Pip.glb 对照 SHA-256。断网 Chrome 159 检查自动播放、两侧视线、点击与空格重播、减少动态效果和 390 × 844 竖屏。首次检查发现悬停时按钮跟着皮普上下漂移，自动点击一直等不到稳定位置。将点击范围固定在悬停中心后复测通过。
+
+交叉检查发现圆形点击区漏掉部分翼尖和笔尖。改为覆盖悬停范围的椭圆，复测点击笔尖重播通过。允许 Chrome 访问本机测试服务后，`npm run verify` 通过 161 项单测、浏览器、会话、工位与清单检查。
+
+像素版在 974 × 734 复查字标和模型。首轮出现纸面边缘横线和提前露出的首列字，扩大接影平面，延后首列显示并补开场空白区域比较。390 × 844 下 STUDIO 的细笔画会丢失，按窗口调整最小字格后复看完整。
+
+1920 × 1080 的一次重播采集 387 个帧间隔，中位 16.7 ms，P95 16.8 ms，最长 16.8 ms。测量期间关闭录制与截图。另按 60 帧每秒逐帧采样导出 8 秒静音预览，完整解码 480 帧。查看[徽章](../src/evidence/intro/badges.png)、[落定](../src/evidence/intro/final.png)、[974 × 734](../src/evidence/intro/window.png)、[竖屏](../src/evidence/intro/portrait.png)、[视频](../src/evidence/intro/PawOffice-Intro.mp4)和[逐帧记录](../src/evidence/intro/report.json)。
+
+## 工程交付 · 两份真实成果
+
+最终构建 `npm run verify` 通过 149 项单测和原有浏览器、评审室、离线包与清单检查，离线页 SHA-256 为 `e842555f2e25ecb6e8a1688fbc7b8d27baae0e007818b8a9361844e5f8504e16`。调整长文件差异展示后复跑 `npm run test:delivery`，独立试机、拒绝错误成果、二次授权、交付和运行通过。[1080p 复测](../src/evidence/delivery/frames.json)记录 1974 个帧间隔，中位 17.7 ms，P95 18.2 ms，最长 69.8 ms。
+
+- [潮汐专注钟](../src/evidence/delivery/focus/index.html) 由本机 Claude Code 和已配置的 OpenCode Go 模型处理。只使用自建试验工程。原测试先出现两个失败。主会话派出 scout，修正 `clock.js` 与 `app.js`。人工检查两份差异后允许执行。四个 Node 用例全部通过，批准写回完成并留下备份。CLI 报告估算 0.185242 美元。离线 Chrome 再检查五秒试跑、暂停显示继续、最后一秒和本轮完成。[运行画面](../src/evidence/delivery/focus.png)。
+- [工时报价计算器](../src/evidence/delivery/quote/index.html) 使用本机空目录。Chrome 从[桌边发单](../src/evidence/delivery/real-brief.png)，在[中央台确认](../src/evidence/delivery/real-send.png)。模型用 Write 新建 HTML、CSS、JS 三份文件。宿主只做静态检查，在[回执](../src/evidence/delivery/real-receipt.png)明确标出，再[核准写回](../src/evidence/delivery/real-apply.png)。成功轮 CLI 报告估算 0.245021 美元。第一次尝试在旧费用上限处中止，没有把该轮副本写回，没有取得其最终费用数据。另用断网 Chrome 核对默认报价 1200、2.5 × 99.6 得 249、负数和空值拒绝、390 像素横向溢出。[运行画面](../src/evidence/delivery/quote.png)。
+- [工程入口](../src/evidence/delivery/load.png)、[独立试机](../src/evidence/delivery/preflight.png)、[差异](../src/evidence/delivery/diff.png)、[试机记录](../src/evidence/delivery/tests.png)与[写回结果](../src/evidence/delivery/delivered.png)来自 `npm run test:delivery`。此项故意用模拟编辑遗漏一个错误，读取真实失败日志后再补修。第二次复验单独授权。仅验证修复流程，不声称真实模型在该轮自主修复。含截图的 1920 × 1080 Chrome 走查采到 1907 帧间隔，中位 17.7 ms、P95 18.2 ms、最长 105.8 ms。
+- 独立审查复现了取消后续发送时上一轮交付按钮丢失的问题，已补回归。另验收原件外部改动阻止写回、链接防护、写入失败回滚、旧授权失效及工程名转义。实际使用过命令行预选目录和自动创建的试用目录，未手动点选 Windows 原生选择器。真实账户费用以网关为准。本机试验文件不进入构建清单。
+
+## 2026-12-22 · Genesis 研究所用的 Studio 基线
+
+[当天审计与复现](genesis/01-audit.md)使用工作区现有离线页。1080p Chrome 159 实测两轮共 4,988 个帧间隔，加权 59.72 FPS，两次超过 50 ms。另跑皮普导览，首次模拟点击纸签等候超时，仍停在待批。两次复测走完，根因未定。单元测试本机复跑 124 项全部通过，清单核对通过。未发起真实模型任务，未改动工作室运行行为。这组结果仅用于单间基线。
+
+## 2026-12-21 · 14 号旋翼机「小旋」
+
+[打开图鉴](../Character-Atlas.html#Rotor) · [九秒连播](../src/evidence/rotor/Rotor.mp4) · [动作对照](../src/evidence/rotor/poses.png) · [默认机位](../src/evidence/rotor/view.png) · [小窗口](../src/evidence/rotor/compact.png)。影片从离线图鉴逐帧采集 000 至 269 帧，裁去界面，30 fps，无声，已完整解码。本机实拍不随源码分发。
+
+- 看第 120 帧的[眯眼笑](../src/evidence/rotor/Rotor.png)，第 195 帧的[转腕](../src/evidence/rotor/bolt.png)和[侧面夹持](../src/evidence/rotor/side.png)，第 243 帧的[尾翼和桨尖](../src/evidence/rotor/turn.png)。在 960 × 600 窗口复看[面罩](../src/evidence/rotor/compact-detail.png)。用「试听」可听到[短促的桨声、夹爪和上行电子音](../src/evidence/rotor/preview.webm)，录音峰值约 0.0563。
+- 在内存中逐项换回原姿态，可重现连播第 130 和 163 帧夹爪碰到靴子，第 177.5 和 218.25 帧夹爪穿入螺杆。[几何回归](../src/rotor.test.mjs)对六段动作含首尾共 786 帧检查夹爪顶点与靴子凸包，并在两段抛接中每四分之一帧检查螺杆和夹垫，核对松手后的轨迹。修正后通过，六段动作首尾的姿态和眼灯一致。
+- `node tools/check-rotor.mjs` 在断网 Chrome 159 验证空格暂停、单步、倒拖、六段切换和试听。切到泡泡换款、切到米卡，再分别回到小旋，第 195 帧的截图均与原图逐字节一致。[检查结果](../src/evidence/rotor/checks.json)无页面错误和外部请求。
+- [帧间隔](../src/evidence/rotor/frames.json)在 1920 × 1080 视口、1664 × 918 原画画布上取样，和截图、试听分开测。连续 601 个前台 rAF 间隔，中位数 16.7 ms，P95 和 P99 均为 16.8 ms，最长 16.9 ms。
+- `npm run test:atlas` 覆盖 14 个对象的 [225 种选择组合](../src/evidence/sky/atlas/checks.json)，`npm run test:audio` 通过。在泡泡第 75 帧点三次机身键切换三款表情，再回到小旋第 120 帧切换[像素](../src/evidence/rotor/pixel.png)与原画。两个操作均保持各自帧号。
+- `npm run verify` 通过，124 项单元测试全部通过，无跳过。本机回环、工作室演练、评审室、皮普引导和离线清单均已复验，未调用真实模型。
+
+## 2026-12-21 · 13 号表情屏「泡泡」
+
+[打开图鉴](../Character-Atlas.html#Pico) · [三款实拍](../src/evidence/pico/Pico.png) · [八秒同步对照](../src/evidence/pico/Pico.mp4) · [默认机位](../src/evidence/pico/view.png) · [小窗口](../src/evidence/pico/compact.png)。对照片从离线图鉴逐帧采集三款的 000 至 239 帧并排播放，30 fps，无声，已完整解码。本机实拍不随源码分发。
+
+- 在「连播」暂停到 075 / 240，按机身橙色键。依次检查[果冻气泡](../src/evidence/pico/jelly.png)、[点阵追光](../src/evidence/pico/matrix.png)和[贴纸卷角](../src/evidence/pico/sticker.png)。在「近看」检查[腮红和高光](../src/evidence/pico/jelly-idle.png)、[单眼眨眼](../src/evidence/pico/matrix-wink.png)与[卷角背面](../src/evidence/pico/sticker-ponder.png)。修正后复看 041 和 116 帧，气泡从鳍后出入，保留眼中高光。缩小的果冻有独立眼形，卷角外沿无旧剪影。
+- `node tools/check-pico.mjs` 在断网 Chrome 159 中比较实体按键、底部按钮与键盘换款画面。逐帧往返和倒拖返回同一图像，按住拖出再移回、旋转机身、点背面都未换款。鼠标换款后空格暂停，键盘聚焦换款键后 Enter 和空格均能切换。来回切换眠珠、米卡后复查画面。试听录得[短促的上行气泡音](../src/evidence/pico/preview.webm)，峰值约 0.0563，无页面错误和外部请求。见[检查结果](../src/evidence/pico/checks.json)。
+- [帧间隔](../src/evidence/pico/frames.json)在 1920 × 1080 视口、1664 × 918 图鉴原画画布上单独测量，先测播放再截图和试听。每款 601 个前台 rAF 间隔，中位数均为 16.7 ms，P95 均为 16.8 ms。果冻、点阵、贴纸最长分别为 17.5、17.0、17.1 ms。
+- `npm run verify` 通过，121 项单元测试无跳过，本机回环和清单核对通过。另跑 `npm run test:atlas`，覆盖 13 个对象共 [219 个选择组合](../src/evidence/sky/atlas/checks.json)，`npm run test:audio` 通过。本轮未调用真实模型。
+
+## 2026-12-18 · 04 号坩埚机械臂
+
+[图鉴直达](../Character-Atlas.html#Forge) · [第 38 帧修复前](../src/evidence/kiln/before/stretch-side.png) · [修复后](../src/evidence/kiln/after/stretch-side.png) · [整页](../src/evidence/kiln/after/stretch-screen.png) · [16.93 秒有声实拍](../src/evidence/kiln/Forge.mp4)。录像开头侧面半速，再按原速看伸展、检查夹具、招手和作业。实拍文件只在本机证据目录。
+
+- 选择「侧面 → 伸展」，拖到 038 / 067。旧版杆尾在缸口之外，修复后保持同轴，杆端的横销随伸缩移动。图鉴八段均从归位、正面、侧面、背面取样。满载连续作业 600 帧，夹垫最小间距从 −26.2 mm 变为 12.7 mm。几何回归见 [kiln.test.mjs](../src/kiln.test.mjs)。
+- 交叉审查中，旧版「工位作业」从第 54 帧倒回 38，左夹爪与首播相差约 0.27 m。修复后 `npm run test:atlas` 覆盖 [214 个选择组合](../src/evidence/sky/atlas/checks.json)，对伸展和作业两段逐字节比较第 38 帧画布截图，同时核对伸展第 6 帧切待机时的首帧。
+- 用 Blender 网格相交检查抽查 996 个姿态，复查了肩侧撑杆、叉底和夹爪铆钉。销轴与轴套、钢杆与缸体保留装配嵌合。另测空闲及作业、四种负载和六种姿态组合共 23,040 帧，托盘抬升到位后，腕爪和活塞未进入输送安全区。
+- [帧间隔原始数据](../src/evidence/kiln/frames.json)来自断网 Chrome 159，1920 × 1080 视口，录屏和试听分开进行。图鉴原画画布 1664 × 783，伸展与作业各 601 个间隔，最大 16.9 / 17.0 ms。[离线工作室 6 号机位](../src/evidence/kiln/station.png)默认两倍像素，600 个间隔，最大 33.3 ms。三组中位数均为 16.7 ms，P95 均为 16.8 ms。试听有气动短音和金属敲击的余响，录影片段完整解码 508 帧。
+
+- `npm run verify` 通过，121 项单元测试无跳过，本机回环演练、浏览器回归及离线清单一致。另跑 `node src/check.mjs --line`，检查[货物过闸](../src/evidence/line-busy.png)和[停机复位](../src/evidence/line-clear.png)。均未发起真实模型调用。
+
+## 2026-12-18 · 12 号休眠舱「眠珠」
+
+[图鉴直达](../Character-Atlas.html#Pearl) · [全舱](../src/evidence/pearl/model.png) · [近看](../src/evidence/pearl/closeup.png) · [侧面](../src/evidence/pearl/side.png) · [背面](../src/evidence/pearl/rear.png) · [16 秒无声预览](../src/evidence/pearl/Pearl.mp4)。预览按图鉴帧号实拍，转至背面后切到头部近景。完整解码 480 帧，864 × 1080，30 fps。影片与截图只存于本机证据目录。
+
+- 简化面部后，检查[头顶脉冲和闭眼线](../src/evidence/pearl/portrait-21.png)及[水光扫过肩部](../src/evidence/pearl/portrait-104.png)。发束加入 240 帧静止回归。全舱、近看和预览片已换成同一版图鉴。
+- `node tools/check-pearl.mjs` 在断网 Chrome 159、1920 × 1080 视口、图鉴默认原画下先测播放，再截图和试听。[601 个帧间隔](../src/evidence/pearl/frames.json) 共 10.017 秒，中位数 16.7 ms，P95 为 16.8 ms，P99 为 17.0 ms，最大 17.5 ms。该值为图鉴前台 rAF 间隔，包含页面调度。画布为视口中部的 1664 × 918 区域。
+- [验收记录](../src/evidence/pearl/checks.json) 中，暂停后从第 72 帧单步、回退，拖到后段再倒回，切换到米卡再返回并定位，均核对帧号或截图。试听输出峰值约 0.0563，无页面报错或 HTTP 请求。另听审了同一段合成试听，短促气泡声随玻璃余音消退。
+- 初版按实例原始球体框取景，整舱离台。按实例变换测量边界后复看全舱，舱底落台。首轮立柱遮脸，调整后侧视能看到面部和胸背管线。静态人体和气泡范围由 `src/pearl.test.mjs` 覆盖完整 240 帧。`npm run verify` 通过，含 119 项单元测试、浏览器和本机回环演练及清单核对。图鉴 12 个对象共 [214 个选择组合](../src/evidence/sky/atlas/checks.json)，`npm run test:atlas` 和 `npm run test:audio` 通过。
+
+## 2026-12-17 · 《雾港的第八拍》成片核查
+
+[1080p 提交版](../src/evidence/film/PawOffice-Studio.mp4)和[720p 预览版](../src/evidence/film/PawOffice-Preview.mp4)均为 90 秒、30 fps、H.264、48 kHz AAC 立体声，附[封面](../src/evidence/film/PawOffice-Studio.jpg)和[独立配乐](../src/evidence/film/PawOffice-Score.m4a)。拍摄版本为 `caaacfc`。本机 Chrome 在 1920 × 1080 下录制六段，依据 CDP 样本数和素材时长算出的平均采样间隔为 17.40 至 19.53 毫秒。该值包括录制开销，不能代替渲染帧耗时的百分位数。
+
+两份 MP4 各完整解码 2700 帧。首轮导出在二次推镜时写入了未合成字幕的画面。修复后，分别取 26 帧比对片头片尾、上下字幕和角色名条，并独立抽查八个镜头。按零起始帧号检查，灯塔于第 2230、2254、2278 帧点亮，持续 12、12、24 帧。提示音从对应帧开始。成片综合响度 −16.4 LUFS，真峰值 −4.3 dBTP。解码后左右声道与混音母带的相关系数均高于 0.999，未完成主观听审。
+
+任务段在 22 秒标明本地演练，69 至 77.5 秒使用已有的 Claude Code 脱敏实测回放。没有为本片发起新模型请求。演练和回放之间有剪辑，不能用成片推断真实委托耗时。
 
 ## 2026-12-17 · 派工全景、天气、雾港电台和独立图鉴
 

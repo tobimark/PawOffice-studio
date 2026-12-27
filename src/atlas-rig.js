@@ -11,6 +11,9 @@ import {acts,rounds,travel,visits} from './rounds.js'
 import {station} from './engine/game.js'
 import {makeSwell} from './engine/swell.js'
 import {medusa} from './medusa.js'
+import {pearl} from './pearl.js'
+import {pico} from './pico.js'
+import {rotor,rotorClips} from './rotor.js'
 import {rise,span,projection} from './engine/projection.js'
 
 const labels={
@@ -26,7 +29,8 @@ const routes={front:'走访米卡',ink:'走访墨斗',meet:'靠近同伴',compar
 export const castList=[
   ['Mica','米卡','主理人','Mica'],['pip','皮普','助手','Pip'],['Wisp','夜频','查阅','Wisp'],['Forge','坩埚','构建','Kiln'],
   ['Relay','墨斗','编辑','Nib'],['Skiff','梭蟹','测试','Skiff'],['Rover','墨菲','规划','Morph'],['Kite','阿卷','复核','Octo'],
-  ['Rivet','铆钉','机械鸟','Rivet'],['Swell','光鲸','投影','Swell'],['Bell','水母','投影','Bell']
+  ['Rivet','铆钉','机械鸟','Rivet'],['Swell','光鲸','投影','Swell'],['Bell','水母','投影','Bell'],
+  ['Pearl','眠珠','休眠舱','Pearl'],['Pico','泡泡','表情屏','Pico'],['Rotor','小旋','旋翼机','Rotor'],
 ]
 const states={Mica:['approach','home','send','right','ask','hear','lever'],pip:['permission','question','approval','complete','fault'],
   Rivet:[],Swell:['wire','kick','tint'],Bell:['cold','warm']}
@@ -50,18 +54,34 @@ export function productionRig(stage){
     }
   }
   const swell=makeSwell(stage),jelly=medusa(stage)
+  const signal=pearl(res.Pearl.scene)
+  const hover=rotor(res.Rotor.scene)
   const project=projection(stage,swell)
   const players=crew(stage),staff=extensions(stage),body=wardrobe(stage)
   const driver=res.Mica.scene.getObjectByName('Mica')
   const walker=walkway(stage,res.Mica.scene)
   const pip=assistant(stage,driver),post=courier(stage.pip)
   const group=node=>{while(node.parent&&node.parent!==stage.scene)node=node.parent;return node}
-  let s,job,clip,roster,role,node,seq=0,mixer,asset,elapsed=0
+  let s,job,clip,roster,role,node,seq=0,mixer,asset,elapsed=0,display
   function list(id,shell){
     const model=id==='Mica'?shells[shell]:castList.find(r=>r[0]===id)[3]
     const rows=[]
     function add(category,key,label,duration,data){
       rows.push({category,key,label,duration:duration||seconds[key]||2.23,...data})
+    }
+    if(id==='Rotor'){
+      for(const [key,label,duration,hint] of rotorClips)add('动作',key,label,duration,{hint})
+      return rows
+    }
+    if(id==='Pico'){
+      for(const [key,label,duration] of [['demo','连播',8],['idle','待机',4],['ponder','思考',3],['wink','眨眼',2],['notify','通知',2]]){
+        add('表情',key,label,duration,{hint:'按机身上的橙色键切换果冻、点阵和贴纸。暂停后也能对比同一帧。'})
+      }
+      return rows
+    }
+    if(id==='Pearl'){
+      add('常态','signal','脑电信号',8,{hint:'十二号休眠舱　/　他睡着了。脑电记录还在继续。'})
+      return rows
     }
     const gestures=id==='Mica'&&shell===4?['wave','yes','no']:acts[id]||[]
     if(id!=='Rivet'&&id!=='Bell')add('常态','idle',labels.idle)
@@ -99,6 +119,22 @@ export function productionRig(stage){
     mixer?.stopAllAction();mixer=null
     role=id;clip=entry;elapsed=0
     asset=id==='Mica'?shells[shell]:castList.find(r=>r[0]===id)[3]
+    if(id==='Rotor'){
+      node=res.Rotor.scene
+      hover(clip.key,0,clip.duration)
+      return
+    }
+    if(id==='Pico'){
+      display??=pico(stage)
+      node=display.root
+      display.show(clip.key,0)
+      return
+    }
+    if(id==='Pearl'){
+      node=res.Pearl.scene
+      signal(0)
+      return
+    }
     if(clip.take){
       node=imported.get(asset).root
       for(const face of imported.get(asset).faces)face.morphTargetInfluences.fill(0)
@@ -114,6 +150,7 @@ export function productionRig(stage){
     const status=id==='Bell'||work||['approach','send','right','ask','hear'].includes(k)?k==='warm'||k==='ask'?'permission':'working':'idle'
     job={seq:++seq,id:seq,kind:'code',status,calls:[],children:work&&id!=='Mica'?[{id:'one',role:id,status:'running'}]:[]}
     staff.update(job,true)
+    staff.rewind(id)
     jelly.sync(job)
     walker.restore({status:k==='home'?'working':'idle'})
     roster=rounds({quiet(){},say(){},emote(actor,name){
@@ -129,6 +166,21 @@ export function productionRig(stage){
     tick(0)
   }
   function tick(dt,warmup=false){
+    if(role==='Rotor'){
+      elapsed+=dt
+      hover(clip.key,elapsed/clip.duration,clip.duration)
+      return
+    }
+    if(role==='Pico'){
+      elapsed+=dt
+      display.show(clip.key,elapsed/clip.duration)
+      return
+    }
+    if(role==='Pearl'){
+      elapsed+=dt
+      signal(elapsed/clip.duration)
+      return
+    }
     if(mixer){
       elapsed+=dt
       mixer.update(dt)
@@ -174,5 +226,5 @@ export function productionRig(stage){
     }
     if(role==='Bell')jelly.tick(s.t,false,dt)
   }
-  return {list,select,tick,get node(){return node},get asset(){return asset}}
+  return {list,select,tick,get node(){return node},get asset(){return asset},get display(){return role==='Pico'?display:null}}
 }

@@ -12,7 +12,7 @@ header{display:flex;align-items:center;gap:12px;padding:1.55em 1em .33em;font-si
 header svg{color:var(--amber);width:1.08em}
 .serial,.guide{font:600 .85em/1.8 Consolas,"Microsoft YaHei UI",monospace;color:#86a8b1;padding:0 1.8em 1.65em;letter-spacing:.04em}
 nav{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#466169 #0d1a25;border-top:1px solid var(--line);margin:0 0 .4em}
-nav button{display:flex;align-items:center;gap:.88em;text-align:left;width:100%;border-bottom:1px solid #293d49;min-height:clamp(38px,6.35vh,72px);padding:4px 1.45em}
+nav button{display:flex;align-items:center;gap:.88em;text-align:left;width:100%;border-bottom:1px solid #293d49;min-height:clamp(36px,5.58vh,72px);padding:4px 1.45em}
 nav button[aria-pressed=true]{background:linear-gradient(90deg,#493425,#202831);box-shadow:inset 4px 0 var(--amber);border-color:#6b513d}
 nav span{font:700 .83em Consolas,monospace;color:#6b919d}
 nav small{margin-left:auto;color:#8da9ad;font-weight:500;white-space:nowrap}
@@ -37,6 +37,11 @@ h1{font-size:clamp(26px,3vw,53px);letter-spacing:.1em;margin:.2em 0 0;color:#ffe
 #position{min-width:40px;flex:1;accent-color:var(--amber);margin:0 1em;cursor:ew-resize}
 #time{font:700 1em Consolas,monospace;color:var(--green);min-width:6.4em}
 #panel{padding:1em 3% .75em;max-height:34vh;overflow:auto;scrollbar-color:#466169 #0d1a25;scrollbar-width:thin}
+#styleSwitch{float:right;padding:.32em .84em;border:1px solid #eba358;background:linear-gradient(#5d422e,#31241e);box-shadow:0 2px var(--shadow);border-radius:3px;color:var(--amber);font-size:.94em}
+#styleSwitch span{margin:0 .52em;color:#ffedc8}
+#styleSwitch:active{transform:translateY(1px)}
+#styleSwitch:hover{background:#60402a}
+#turntable.selector{cursor:pointer}
 #clips{display:grid;gap:9px}
 #clips div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #clips span{width:5.2em;color:#8eb2bc;font-size:.92em}

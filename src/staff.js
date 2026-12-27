@@ -263,5 +263,5 @@ export function extensions(stage){
     if(action==='return'){if(!k.work)k.rig.set('idle')}
     else k.rig.emote(action)
   }
-  return {attach,marks,tick,update,emote}
+  return {attach,marks,tick,update,emote,rewind(id){cast[id]?.rig.rewind?.()}}
 }

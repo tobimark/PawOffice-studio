@@ -13,10 +13,12 @@ export async function atlas(){
   try{
     const {output}=await bundle.generate({format:'iife',minify:true})
     const compress=promisify(gzip)
-    const assets=Object.fromEntries(await Promise.all(Object.entries(models).map(async ([name,path])=>{
+    const collection={...models,Pearl:'assets/Pearl',Rotor:'assets/Rotor'}
+    const packModels=async collection=>Object.fromEntries(await Promise.all(Object.entries(collection).map(async ([name,path])=>{
       const bytes=await readFile(file(path+'.glb'))
       return [name,(await compress(bytes,{level:9})).toString('base64')]
     })))
+    const assets=await packModels(collection)
     const pack={assets,...JSON.parse(await read('lighting.json'))}
     const script=await read('licenses.txt')+'\nconst PACK='+JSON.stringify(pack)+';\n'+output[0].code
     const style=await read('atlas.css')

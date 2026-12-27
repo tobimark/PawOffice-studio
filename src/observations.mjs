@@ -53,7 +53,10 @@ export function observations({report,bench,now=Date.now}){
   const events=new Set(),tasks=new Map(),agents=new Map(),ids=new Map()
   const children=[],calls=[],approved=new Map(),types=new Map()
   let observedModel='',lastTest=null,initialized=false
-  const fileHash=()=>bench.inspect().files.find(f=>f.name==='signal.js')?.hash
+  const fileHash=()=>{
+    const current=bench.inspect()
+    return bench.delivery?current.hash:current.files.find(f=>f.name==='signal.js')?.hash
+  }
   let expectedHash=fileHash()
   function confirmFile(){
     if(!expectedHash||fileHash()!==expectedHash)throw fail('文件与本轮核对过的版本不同。请检查隔离副本后重新提交。')
@@ -114,7 +117,7 @@ export function observations({report,bench,now=Date.now}){
     if(item.parent&&!children.some(c=>c.id===item.parent&&c.status==='running'))return false
     item.status=allowed?'running':'denied'
     if(reason&&!allowed)item.note=visible(reason)
-    if(allowed&&write)approved.set(item.id,write.nextHash)
+    if(allowed&&write)approved.set(item.id,bench.delivery?write.nextTreeHash:write.nextHash)
     if(item.kind==='Agent'&&!allowed){
       const child=children.find(c=>c.id===item.id)
       if(child)Object.assign(child,{status:'cancelled',note:'派遣被拒绝'})
@@ -153,8 +156,7 @@ export function observations({report,bench,now=Date.now}){
     if(!error&&['Edit','Write'].includes(item.kind)){
       const expected=approved.get(item.id)
       // The CLI supplied output isn't a substitute for re-reading the file.
-      const current=bench.inspect().files.find(f=>f.name==='signal.js')
-      if(!expected||expected!==current?.hash)throw fail('磁盘内容与授权的改动不一致，已停止后续操作。')
+      if(!expected||expected!==fileHash())throw fail('磁盘内容与授权的改动不一致，已停止后续操作。')
       item.hash=expectedHash=expected
     }
     item.status=error?'failed':'done'
@@ -216,8 +218,8 @@ export function observations({report,bench,now=Date.now}){
         throw fail('Claude Code 本轮中断，请检查模型和本机连接。')
       }
       if(!initialized||children.some(live)||calls.some(live)||!visible(e.result))return
-      const t=verify()
-      if(!t.hash)throw fail('无法核对当前磁盘文件。')
+      if(bench.delivery)confirmFile()
+      else if(!verify().hash)throw fail('无法核对当前磁盘文件。')
       return {summary:visible(e.result,6000),usage:cost(e),hash:expectedHash}
     }
     if(!['assistant','user'].includes(e.type)||!Array.isArray(e.message?.content))return

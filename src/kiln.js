@@ -37,13 +37,21 @@ function louvers(eye){
 export function kiln(gltf){
   const node=name=>gltf.scene.getObjectByName('Kiln'+name)
   const turret=node('Turret'), ram=node('Ram'), head=node('Cab'), eye=node('Iris')
-  const boom=node('Arm'),elbow=node('Elbow'),wrist=node('Wrist')
+  const boom=node('Arm'),elbow=node('Elbow'),piston=node('Piston'),pitch=node('Pitch'),wrist=node('Wrist')
+  const retracted=piston.position.z
   const a=node('JawA'),b=node('JawB')
   const light=louvers(eye)
   let state='idle',weight=0,duty=0,motion='',age=9,yaw=null,speed=0
   function set(value){
     if(value==='work'&&state!=='work')duty=0
     state=value
+  }
+  // A backwards seek in the atlas starts a new sample of the same state.
+  // Keep the assigned state in sync with staff and clear just its history.
+  function rewind(){
+    weight=duty=turret.rotation.y=0
+    motion=''
+    age=9
   }
   function emote(name){motion=name;age=0}
   function tick(dt,t){
@@ -60,10 +68,10 @@ export function kiln(gltf){
     const wave=motion==='wave'?ack:0
     const yes=motion==='yes'?ack:0
     const no=motion==='no'?ack:0
-    const inspect=motion==='inspect'?arc(age,0,.61,1.66,2.4):0
-    const stretch=motion==='stretch'?arc(age,0,.68,1.91,2.68):0
+    const inspect=motion==='inspect'?arc(age,0,.61,1.55,2.23):0
+    const stretch=motion==='stretch'?arc(age,0,.68,1.53,2.23):0
     const beat=sin(age*PI*3.4)
-    const rest=(1-weight)*(1-ack)*(1-ready)
+    const rest=(1-weight)*(1-Math.max(ack,inspect,stretch))*(1-ready)
     const sweep=sin(2.28*t)*ready
     turret.rotation.y=MathUtils.damp(turret.rotation.y,(yaw??.27+.25*weight+.25*ready)+.18*sweep-turn*.18+.117*rest*sin(t*1.17)+.348*no*beat,5,dt)
     ram.position.y=.414+.019*sin(2.24*t)+.079*reach-.096*press+.093*wave+.066*yes*beat+.106*stretch-.056*inspect+.019*strain*sin(10*t)
@@ -75,15 +83,20 @@ export function kiln(gltf){
     eye.scale.y=(1-.93*blink)*(1-.19*press-.26*no)
     eye.scale.x=1+.08*wave+.16*yes
     light(ready,strain,wave+yes,no)
-    // Compensating rotation keeps the gripper level as its arm rocks.
-    boom.rotation.x=.021+.082*rest*sin(t*1.5)+.46*reach+.112*press+.12*sweep+.328*inspect-.141*stretch
-    boom.rotation.z=-.194+.172*wave*beat+.239*inspect-.21*stretch
-    elbow.rotation.x=.517+.073*rest*sin(t*2.14)-.487*reach+.259*press-.99*wave-1.42*stretch-.472*inspect-.33*ready
-    wrist.rotation.x=-boom.rotation.x-elbow.rotation.x-.121
+    // Parallel shoulder and elbow pins. Keep gestures within the fork's
+    // travel even if a tray starts moving halfway through a stretch.
+    boom.rotation.x=.021+.082*rest*sin(t*1.5)+.46*reach+.112*press+.12*sweep+.328*inspect-.141*stretch+.096*wave*beat
+    const bend=.517+.073*rest*sin(t*2.14)-.487*reach+.259*press-.99*wave-1.42*stretch-.472*inspect-.33*ready
+    elbow.rotation.x=MathUtils.clamp(bend,-.95,Math.min(.59,.62-boom.rotation.x))
+    // The rod stays coaxial with the barrel. Level the tool at the pin on
+    // the end of the rod, then roll the chuck about its own spindle.
+    piston.position.z=retracted+Math.max(.216*reach,.165*stretch,.143*inspect)
+    pitch.rotation.x=-boom.rotation.x-elbow.rotation.x-.121
     wrist.rotation.z=wave*.424*beat+.944*stretch*sin(4*age)+.582*inspect*sin(5*age)
-    wrist.position.z=.555+.222*reach+.165*stretch+.143*inspect
-    a.rotation.z=-.39+.397*close-.198*wave*beat+.145*inspect*(1+beat)+.096*strain*sin(t*7.2)
+    // Damp the motor vibration as the pads meet their mechanical stop.
+    const open=-.39-.198*wave*beat+.145*inspect*(1+beat)+.096*strain*sin(t*7.2)
+    a.rotation.z=MathUtils.lerp(open,.012,close)
     b.rotation.z=-a.rotation.z
   }
-  return {face:eye,set,emote,tick,aim(angle){yaw=angle},load(value){speed=MathUtils.clamp(value,0,1)}}
+  return {face:eye,set,rewind,emote,tick,aim(angle){yaw=angle},load(value){speed=MathUtils.clamp(value,0,1)}}
 }

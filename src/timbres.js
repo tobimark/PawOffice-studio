@@ -2,7 +2,7 @@
 // exactly the same takes. No samples, speech service or microphone required.
 const rate=24000,tau=2*Math.PI
 const {sin,exp,min,max}=Math
-export const performers=['Mica','pip','Wisp','Forge','Relay','Skiff','Rover','Kite','Rivet','Swell','Bell']
+export const performers=['Mica','pip','Wisp','Forge','Relay','Skiff','Rover','Kite','Rivet','Swell','Bell','Pearl','Pico','Rotor']
 export const places=['desk','rack','halo','screen','archive','forge','edit','run','rover','kite']
 export function renderTake(name){
   let seed=8129
@@ -104,6 +104,29 @@ export function renderTake(name){
     case 'Bell':
       for(const [t,f] of [[0,659],[.118,988],[.329,1318]])glass(t,f,.51,1.12)
       hiss(0,722,1470,.54,.07,.07)
+      break
+    case 'Pearl':
+      glass(0,330,.21,1.64)
+      hiss(0,230,424,1.6,.11,.19,2)
+      for(const [t,f] of [[.09,294],[.31,440],[.39,587],[.93,659]])
+        sing(t,f*.73,f,.172,.41,.014,[1,.11],4)
+      break
+    case 'Pico': // key click, two bubbles and a soft square-wave reply
+      strike(0,213,.23,.088,.28)
+      sing(.016,289,587,.115,.56,.009,[1,.1],3.6)
+      sing(.124,462,880,.124,.48,.013,[1,.09],3.8)
+      sing(.206,784,784,.222,.31,.009,[1,0,.17,0,.05],4)
+      glass(.209,784,.12,.4)
+      break
+    case 'Rotor': // alternating blade passes, pincer ratchet and a little chirrup
+      sing(0,139,196,.78,.083,.15,[1,.36,.13],3)
+      for(let i=0;i<12;i++){
+        const t=i*(.099-.002*i),v=sin(Math.PI*(i+1)/13)
+        hiss(t,i%2?715:990,274,.092,v*(i%2?.14:.22),.012,3)
+      }
+      strike(.409,527,.32,.083,1.4);strike(.473,351,.4,.129,1.12)
+      sing(.558,626,513,.125,.41,.016,[1,.2,.08],3,14)
+      sing(.656,733,932,.237,.37,.023,[1,.14,.05],4,12)
       break
     case 'boot':
       strike(0,102,.72,.18,.62);strike(.026,213,.38,.09,.26);hiss(.008,880,291,.109,.22)

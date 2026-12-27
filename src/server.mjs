@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {randomUUID} from 'node:crypto'
 import {lstatSync,readFileSync,writeFileSync,mkdirSync,renameSync,unlinkSync} from 'node:fs'
 import {ZodError} from 'zod'
@@ -9,6 +9,7 @@ import {team,artwork} from './team.mjs'
 import {openClaude,localModels} from './host.mjs'
 import {workshop} from './workshop.js'
 import {codeProject} from './claude.mjs'
+import {deliveryMount} from './delivery.mjs'
 import {bundlePages,page,file} from './page.mjs'
 
 // Store data in one private, fixed file. Neither the client nor Claude can
@@ -37,7 +38,7 @@ export function project(dir){
 }
 
 export async function listen({dir=file('.local/'),open=openClaude,port=0,observe=()=>{},html,backend='claude',
-  legacy=false,fixture,fixtureCli=false,models,lab=false,take}={}){
+  legacy=false,fixture,fixtureCli=false,models,lab=false,take,directory,mount}={}){
   if(lab&&(backend!=='archive'||legacy||fixture))throw Error('评审模式只能使用离线演练。')
   const offline=!legacy&&backend==='archive'
   let rehearsal=()=>page(true)
@@ -50,6 +51,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   const list=offline?{}:models??localModels()
   const studio=legacy?team({open,backend,...list,...project(dir),push}):workshop({
     backend,...list,push,source:fixture?fixtureCli?'fixture':'controller':'claude',
+    mount:offline?undefined:mount??(fixture?undefined:deliveryMount({base:fileURLToPath(dir),directory})),
     open:offline?undefined:fixture??(options=>codeProject({...options,root:new URL('samples/',dir)}))
   })
   let origin,trial
@@ -112,11 +114,16 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const lab=process.argv.includes('--lab')
   const offline=lab||process.argv.includes('--rehearse')
   const take=lab&&process.argv.includes('--recorded')?(await import('../tools/rehearsals.mjs')).recordedTakes():undefined
-  const app=await listen({backend:offline?'archive':'claude',lab,take})
-  console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 隔离工程')+' · '+app.origin+'   Ctrl+C 停止')
+  const index=process.argv.indexOf('--project')
+  if(index!==-1&&(offline||!process.argv[index+1]))throw Error('请使用 npm start -- --project "工程目录"')
+  const directory=index<0?undefined:resolve(process.argv[index+1])
+  const app=await listen({backend:offline?'archive':'claude',lab,take,directory})
+  const entry=app.origin+(offline?'':'/#project')
+  console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 接入工程')+' · '+entry+'   Ctrl+C 停止')
+  if(directory)console.log('到笔记本点「接入工程 → 选择文件夹」，将使用预选目录',directory)
   if(process.platform==='win32'&&process.argv.includes('--open')){
     const {spawn}=await import('node:child_process')
-    spawn('explorer.exe',[app.origin],{windowsHide:true,stdio:'ignore'}).on('error',()=>console.warn('请手动打开上方网址。'))
+    spawn('explorer.exe',[entry],{windowsHide:true,stdio:'ignore'}).on('error',()=>console.warn('请手动打开上方网址。'))
   }
   process.once('SIGINT',app.close)
   process.once('SIGTERM',app.close)

@@ -103,7 +103,8 @@ for s in [-1,1]:
 # Fixed saddle and gearbox for the arm. Rings stay concentric through the lift.
 box(.14,.125,-.036,1.036,.203,.412,shade,E,.082)
 box(.443,.308,-.03,.319,.366,.415,paint,E,.077)
-axle(.483,.356,-.024,.177,.428,iron,M,20)
+axle(.465,.356,-.024,.177,.392,iron,M,20)
+axle(.668,.356,-.024,.108,.042,coal,B,20)
 for j in range(4):box(.344+.059*j,.242,.187,.034,.064,.028,coal,B,.003,-.21)
 for s in [-1,1]:
     x=-.145+.37*s
@@ -185,55 +186,76 @@ for side in [-1,1]:
         box(side*(.091+.039*j),.008*j,0,.028,.071+.026*j,.013,0,'KilnEye',.004,-.18*side)
 finish((0,0,.507),head)
 
-# Assembly arm in its folded pose. A short piston moves the telescoping
-# reach, the elbow slews over the conveyor and both jaw pivots close on it.
+# The arm sits outboard of the gearbox on its X axle. Both bearing centres
+# are joint origins. The fork straddles the rotating cylinder heel.
 begin('KilnArm')
-box(0,.218,0,.168,.502,.207,paint,E,.069)
-box(0,.238,-.098,.131,.391,.073,shade,E,.032)
-box(0,.241,.109,.104,.298,.047,iron,M,.027)
-rod((-.071,.062,-.131),(-.069,.424,-.131),.032,silver,M,9)
-axle(0,.034,0,.15,.206,iron,M,16)
-bevel(1,.109,.034,0,.139)
-axle(0,.442,0,.154,.211,iron,M,16)
-bevel(1,.109,.442,0,.143)
+axle(0,0,0,.15,.206,iron,M,16)
+bevel(1,.109,0,0,.139)
+box(0,.164,-.028,.188,.219,.165,paint,E,.045)
+box(0,.199,-.113,.131,.227,.058,shade,E,.026)
+box(0,.199,.055,.118,.131,.022,iron,M,.018)
 for j in range(3):
-    box(0,.183+j*.052,.139,.059,.024,.022,sun,E,.004)
-cord([(.031,.01,-.092),(.107,.039,-.191),(.16,.29,-.247),(.051,.45,-.14),(.023,.471,-.065)],.024,gum)
-arm=finish((.529,.322,-.024),ram)
+    box(0,.159+j*.036,.068,.059,.017,.012,sun,E,.004)
+for s in [-1,1]:
+    box(.113*s,.301,-.045,.054,.222,.124,paint,E,.024)
+    axle(.115*s,.408,0,.135,.066,iron,M,20)
+    bevel(s,.153*s,.408,0,.116)
+rod((-.092,.084,-.111),(-.092,.352,-.111),.018,silver,M,9)
+cord([(.031,.01,-.092),(.109,.045,-.174),(.16,.248,-.214),(.13,.397,-.129),(.11,.42,-.068)],.023,gum)
+arm=finish((.779,.356,-.024),ram)
 
 begin('KilnElbow')
-# Flared orange actuator with visible steel rod and opposing recoil springs.
-flat(-.012,0,.193,.199,.451,.202,shade,E,.061)
-flat(-.012,.013,.222,.21,.342,.178,paint,E,.046)
-box(-.012,0,.384,.213,.174,.058,iron,M,.033)
-box(-.012,0,.417,.168,.13,.033,coal,B,.034)
+# Centre the gland, slide and springs on the same local Z axis.
+axle(0,0,0,.111,.156,shade,E,20)
+axle(0,0,0,.07,.181,steel,M,16)
+flat(0,.012,.116,.148,.172,.154,shade,E,.041)
+flat(0,0,.264,.199,.244,.19,shade,E,.036)
+flat(0,.013,.274,.21,.229,.172,paint,E,.045)
+box(0,0,.384,.213,.174,.058,iron,M,.033)
+box(0,0,.417,.168,.13,.033,coal,B,.034)
+disc(0,0,.433,.071,.025,tin,M,16)
 for s in [-1,1]:
-    disc(s*.077,.088,.26,.038,.303,steel,M,10)
-    disc(s*.077,.088,.213,.044,.154,iron,M,10)
+    disc(s*.077,.088,.277,.038,.269,steel,M,10)
+    disc(s*.077,.088,.222,.044,.143,iron,M,10)
     for j in range(4):
-        disc(s*.077,.088,.139+j*.031,.048,.016,silver,M,10)
-axle(-.121,0,.046,.138,.066,paint,E,16)
-bevel(-1,-.171,0,.046,.077)
-elbow=finish((0,.442,0),arm)
+        disc(s*.077,.088,.159+j*.031,.048,.016,silver,M,10)
+elbow=finish((0,.408,0),arm)
+
+# The piston only translates. A cross pin at its tip carries the pitch
+# bearing, followed by a separate rotary chuck and two parallel jaw pins.
+begin('KilnPiston')
+disc(0,0,-.228,.05,.364,steel,M,16)
+disc(0,0,-.081,.061,.037,iron,M,16)
+axle(0,0,0,.074,.146,iron,M,16)
+for s in [-1,1]:
+    axle(s*.081,0,0,.06,.019,paint,E,16)
+    axle(s*.094,0,0,.031,.015,silver,M,8)
+piston=finish((0,0,.57),elbow)
+
+begin('KilnPitch')
+disc(0,0,.072,.058,.078,iron,M,16)
+disc(0,0,.105,.078,.026,shade,E,16)
+pitch=finish((0,0,0),piston)
 
 begin('KilnWrist')
-disc(0,0,-.22,.066,.401,steel,M,12)
-disc(0,0,-.029,.099,.098,iron,M,15)
-disc(0,0,.014,.101,.077,shade,E,15)
-axle(0,0,.044,.089,.25,iron,M,16)
+disc(0,0,0,.073,.027,steel,M,16)
+box(0,0,.028,.231,.121,.048,iron,M,.041)
 for s in (-1,1):
-    axle(s*.096,0,.044,.094,.069,paint,E,12)
-    axle(s*.134,0,.044,.046,.026,steel,M,9)
-wrist=finish((0,0,.567),elbow)
+    disc(s*.106,0,.027,.061,.049,paint,E,16)
+    disc(s*.106,0,.105,.024,.14,iron,M,12)
+    disc(s*.106,0,.178,.032,.018,steel,M,12)
+    disc(s*.106,0,.191,.018,.016,coal,B,6)
+wrist=finish((0,0,.125),pitch)
 
 for s in [-1,1]:
     begin("KilnJaw"+("A" if s<0 else "B"))
+    disc(0,0,0,.047,.109,paint,E,16)
     box(0,-.091,0,.069,.215,.112,shade,E,.029)
     box(0,-.107,.046,.077,.131,.039,paint,E,.017)
     box(-.031*s,-.196,.006,.117,.072,.118,iron,M,.026)
     box(-.078*s,-.172,.006,.038,.096,.116,coal,B,.011)
-    disc(0,-.049,.051,.019,.029,steel,M,8)
-    finish((s*.106,0,.044),wrist)
+    disc(0,-.078,.057,.019,.029,steel,M,8)
+    finish((s*.106,0,.111),wrist)
 
 bpy.context.preferences.filepaths.save_version=0
 bpy.context.scene['Artlab']='Signal Floor / Kiln automatic tool changer'

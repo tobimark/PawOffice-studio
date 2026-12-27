@@ -13,12 +13,13 @@ const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
 const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
 const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:2,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
-let pages,inflight,replyDraft,submission,modelDraft
+let pages,inflight,replyDraft,submission,modelDraft,deliveryRequest
 let unsent=false
 function unlockRequest(){
   inflight?.abort()
   inflight=null
   submission=null
+  deliveryRequest=null
   pending=false
 }
 // A projection may change between pointerdown and click. Require a fresh,
@@ -121,7 +122,7 @@ function render(){
         actions.innerHTML='<button data-op="main">返回</button>'
       }
     }
-    if(disconnected||pending)for(const btn of node.querySelectorAll('button:not(:disabled)')){
+    if(disconnected||pending||state.mounting)for(const btn of node.querySelectorAll('button:not(:disabled)')){
       btn.dataset.wait='';btn.disabled=true
     }
     if(review?.playback)for(const btn of node.querySelectorAll('[data-op=approve],[data-op=discard],[data-op=cancel],[data-op=yes],[data-op=start],[data-op=new],[data-op=configure],.questions input')){
@@ -154,6 +155,9 @@ function apply(next,restore=false){
   // Only the tab which placed this brief on the desk follows it. A permission
   // in another tab, a reconnection or a request for a later step must not pan.
   const ownBrief=submission&&next.seq===submission.seq+1&&next.brief===submission.brief
+  const ownDelivery=deliveryRequest&&next.seq===deliveryRequest.seq+1&&(
+    deliveryRequest.action==='verify'?next.gate?.manual:next.id===deliveryRequest.turn&&next.gate?.kind==='Apply')
+  deliveryRequest=null
   if(ownBrief&&next.status==='permission'&&next.source!=='rehearsal'&&ui.draft.trim()===next.brief)unsent=false
   submission=null
   state=next
@@ -163,14 +167,26 @@ function apply(next,restore=false){
   const newIdentity=!old||next.id!==old.id||next.config.backend!==old.config.backend||next.config.model!==old.config.model
   const gateChanged=next.gate?.id!==old?.gate?.id
   if(gateChanged)replyDraft=null
+  const picking=ui.mode==='mount'&&where==='desk'&&!next.delivery&&(old?.mounting||next.mounting)
   if(newIdentity||gateChanged||!restore&&next.status==='idle'||change&&!(active(old)&&active(next)))reset()
-  if(code()&&(!old||next.config.backend!==old.config.backend)){
+  if(picking)ui.mode='mount'
+  const newCartridge=code()&&next.delivery&&(!old?.delivery||next.project?.id!==old?.project?.id)
+  if(newCartridge){
+    // Never carry a task or confidential draft from one project to another.
+    if(old&&!old.delivery&&old.source!=='rehearsal')modelDraft=ui.draft
+    ui.draft=next.turn?'':next.delivery.example||''
+    unsent=false
+  }else if(code()&&(!old||next.config.backend!==old.config.backend||old.delivery&&!next.delivery)){
     // The local preset is read-only. Keep typed work separate so a trip
     // through the rehearsal circuit cannot overwrite a real draft.
-    if(old&&old.source!=='rehearsal')modelDraft=ui.draft
+    if(old&&!old.delivery&&old.source!=='rehearsal')modelDraft=ui.draft
     ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:modelDraft??requests[0]
+    if(old?.delivery)unsent=false
   }
-  if(code()&&next.status==='complete'&&change&&(next.source==='rehearsal'||!unsent)){
+  // Only a completed model turn consumes a project draft. Local checks and
+  // delivery are independent, and declining a send restores the prior job.
+  const preserve=next.delivery&&(next.manualTest||old?.gate?.manual||old?.gate?.kind==='Apply'||old?.status==='permission')
+  if(code()&&next.status==='complete'&&change&&!preserve&&(next.source==='rehearsal'||!unsent)){
     ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:''
   }
   if(code()&&newIdentity&&next.scenario){
@@ -180,7 +196,7 @@ function apply(next,restore=false){
   if(code()&&next.status==='failed'&&next.source==='rehearsal'&&(newIdentity||change)){
     ui.exercise=0;ui.draft=exercises[0][2]
   }
-  if(code()&&restore&&newIdentity&&!unsent&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
+  if(code()&&restore&&newIdentity&&!unsent&&!next.manualTest&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
   if(!restore&&state.status==='idle'&&where==='rack')ui.connected=true
   if(!restore&&next.status==='approved'&&next.id!==trialId)ui.draft=''
   room.update(state,restore)
@@ -188,6 +204,10 @@ function apply(next,restore=false){
     const start=firstView
     firstView=''
     if(!busy(state)){
+      if(start==='project'&&code()&&state.canMount&&state.config.backend==='claude'){
+        if(!state.delivery)ui.mode='mount'
+        return aim('desk',true)
+      }
       if(start==='sky')return aim('sky')
       if(start==='visits')room.visit()
       if(start==='line')return aim('forge')
@@ -196,6 +216,7 @@ function apply(next,restore=false){
     }
   }
   if(code()){
+    if(ownDelivery&&where==='desk'&&!pages.visible)return aim('halo')
     if(!review&&ownBrief&&state.status==='permission'&&where==='desk'){
       // Only a deliberate hand-off at the desk starts a short escort.
       // Subsequent permission requests never steal the current camera.
@@ -219,8 +240,8 @@ function apply(next,restore=false){
   render()
 }
 const error=text=>{msg=text;render()}
-async function send(action){
-  if(pending||disconnected||review?.playback)return
+async function send(action,kind){
+  if(pending||disconnected||review?.playback||state.mounting)return
   const body={action,seq:state.seq}
   if(action==='start'){
     if(code()){
@@ -234,7 +255,9 @@ async function send(action){
     if(body.brief.length<2)return error('请先写下委托。')
     if(code())submission=body
   }else if(action==='configure')Object.assign(body,ui.patch)
-  else if(action!=='new')body.id=state.id
+  else if(action==='mount')body.kind=kind
+  else if(action==='deliver'||action==='verify')deliveryRequest={seq:body.seq,turn:state.id,action}
+  else if(!['new','eject','reveal'].includes(action))body.id=state.id
   if(code()&&['approve','discard'].includes(action)){
     if(!state.gate||halo.querySelector('[data-ready]')?.dataset.request!==state.gate.id||pages.visible)return
     body.request=state.gate.id
@@ -278,11 +301,12 @@ async function send(action){
   pending=false
   if(!reason)pullBack()
   if(reason&&submission===body)submission=null
+  if(reason&&deliveryRequest?.seq===body.seq)deliveryRequest=null
   if(reason&&(body.seq===state.seq||body.request&&body.request===state.gate?.id))return error(reason)
   render()
 }
 function op(key){
-  if(!key||!state||pending||disconnected||!room.settled)return
+  if(!key||!state||pending||disconnected||state.mounting||!room.settled)return
   clearTimeout(follow)
   if(key==='back')return aim('room')
   if(code()&&ui.confirm&&!['yes','no','main'].includes(key))return
@@ -295,6 +319,22 @@ function op(key){
   }
   if(code()&&key==='original')return pages.show(state,'results',where)
   if(code()&&book.has(key))return pages.show(state,key,where)
+  if(code()&&!OFFLINE&&where==='desk'&&!busy(state)&&state.config.backend==='claude'){
+    if(key==='mount'&&state.canMount&&!state.delivery){
+      ui.mode='mount'
+      return render()
+    }
+    if(['demo','folder'].includes(key)&&ui.mode==='mount'&&state.canMount&&!state.delivery){
+      room.tap('SendKey')
+      return send('mount',key)
+    }
+    if(key==='eject'&&state.delivery){
+      ui.confirm='eject'
+      return render()
+    }
+    if((key==='deliver'||key==='verify')&&state.delivery)return send(key)
+    if(key==='reveal'&&state.delivery?.reveal)return send('reveal')
+  }
   if(key==='lamp'&&!busy(state)){
     if(OFFLINE){location.hash='lamp';location.reload()}
     else window.open('/rehearsal#lamp','_blank','noopener')
@@ -381,7 +421,7 @@ function op(key){
   else if(key==='configure'){
     room.tap('KeyPatch')
     if(ui.patch.backend===state.config.backend&&ui.patch.model===state.config.model)return aim('desk')
-    if(state.open){ui.confirm=key;return code()?render():aim('halo',true)}
+    if(state.open||state.delivery){ui.confirm=key;return code()?render():aim('halo',true)}
     return send(key)
   }
   render()

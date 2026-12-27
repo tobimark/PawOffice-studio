@@ -31,11 +31,12 @@ try{
     await film.start()
     await p.locator('#listen').click()
     await delay(1550)
-    const clips=['send','fly-halo','loop','inspect','sketch','salute','plan','drum','raw-Greet','kick','warm']
+    const clips=['send','fly-halo','loop','inspect','sketch','salute','plan','drum','raw-Greet','kick','warm','signal','demo','demo']
     for(const [i,id] of performers.entries()){
       if(i)await rows.nth(i).click()
-      await p.locator('#clips [data-clip="'+clips[i]+'"]').click()
-      console.log(id,clips[i])
+      const clip=clips[i]??'demo'
+      await p.locator('#clips [data-clip="'+clip+'"]').click()
+      console.log(id,clip)
       await delay(i===1?3710:i===6?3220:2200)
       if(i===1){
         await key('Space');await key('ArrowLeft');await p.locator('#side').click()
