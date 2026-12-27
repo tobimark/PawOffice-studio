@@ -1,4 +1,5 @@
-// The studio starts on its existing rainy plate. A/B/C take their sky colours,
+// The regular studio starts in rain. The first project welcome uses sun
+// when no weather preference has been saved. A/B/C take their sky colours,
 // lunar fill and key hues from the supplied Windpost 07 lighting study.
 // Intensities and window spill are metered for the larger enclosed deck.
 // sky = horizon, zenith, cloud, coverage, noise offset (Windpost units).
@@ -46,12 +47,12 @@ const snow={
 export const climates=[rain,mist,sun,ember,foundry,midnight,night,snow]
 export const interval=120
 const index=id=>climates.findIndex(c=>c.id===id)
-export function readWeather(storage){
+export function readWeather(storage,fallback=rain.id){
   try{
     const pref=JSON.parse(storage.getItem('paw.weather'))
     if(index(pref?.id)>=0)return {id:pref.id,auto:pref.auto===true}
   }catch{}
-  return {id:rain.id,auto:false}
+  return {id:fallback,auto:false}
 }
 
 // Crossfade all the properties together, including the solar and lunar

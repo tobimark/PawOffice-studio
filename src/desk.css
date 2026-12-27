@@ -56,6 +56,21 @@
 #desk[data-post] .receipt .seal span{font-size:18px;border-top:1px solid currentColor}
 #desk[data-post] .receipt .miss{color:#ffba94}
 #desk[data-post] .receipt .seal:is(:hover,:focus-visible){color:#072324}
+#desk[data-post] .lesson-card{
+  display:grid;grid-template-columns:114px minmax(0,1fr);align-items:center;gap:18px;
+  padding:12px 14px 12px 8px;background:linear-gradient(110deg,#24524d,#113637);
+  border-left:4px solid var(--g);box-shadow:inset 0 -3px #0a1c2080
+}
+#desk[data-post] .lesson-dial{width:114px;filter:drop-shadow(0 5px #132b2e)}
+#desk[data-post] .lesson-tag{font-size:18px;line-height:1.4;color:var(--g);letter-spacing:1px}
+#desk[data-post] .lesson-card .hint{color:#d2ede0;letter-spacing:0;line-height:1.43}
+#desk[data-post] .lesson-card+.hint{font-size:19px;letter-spacing:0}
+#desk[data-post] .lesson-steps{display:flex;gap:6px;color:var(--low);font-size:19px;text-align:center}
+#desk[data-post] .lesson-steps span{flex:1;padding:4px 0;border-bottom:3px solid #41605d}
+#desk[data-post] .lesson-steps .now{color:var(--g);border-color:var(--g);background:#80462738}
+#desk[data-post] .lesson-steps .past{color:var(--p);border-color:var(--p)}
+#desk[data-post] .controls:has([data-op=preview]){font-size:21px;gap:4px;white-space:nowrap}
+#desk[data-post] .controls:has([data-op=preview]) button:not(.primary){padding-inline:7px}
 
 /* Translucent projection. The hand-off signal replaces a second copy of
    the written report. Only the table has decision controls. */

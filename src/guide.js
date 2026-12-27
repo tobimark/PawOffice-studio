@@ -18,7 +18,8 @@ function tabSignal(){
   icon.type='image/svg+xml'
   let tone
   return (job,source,lost)=>{
-    const status=job.replay?'':lost?'连接中断':job.gate?.kind==='Check'?'等你确认试机':
+    const status=job.replay?'':lost?'连接中断':job.gate?.kind==='Preview'?'等你确认预览':
+      job.delivery?.lesson&&job.status==='permission'?'等你核对修复':job.gate?.kind==='Check'?'等你确认试机':
       job.gate?.kind==='Apply'?'等你核对交付':tabLabels[job.status]||(active(job)?'米卡工作中':'')
     const label=[status,source,title].filter(Boolean).join(' · ')
     if(document.title!==label)document.title=label
@@ -87,7 +88,7 @@ export function guide(stage,pip,{navigate,sound,voice,onPreference}){
   function refresh(){
     if(job?.kind!=='code')return
     const next=guidance(job,{lost,manual,more,place,slow,mode,confirm})
-    const source=job.replay?'回放 · '+job.replay:job.source==='controller'?'控制器测试':job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
+    const source=job.replay?'回放 · '+job.replay:job.source==='lesson'?'本机教学':job.source==='controller'?'控制器测试':job.source==='rehearsal'?'本地演练':job.source==='fixture'?'模型桩':'Claude Code'
     tab(job,source,lost)
     const [target,text]=workLink(job,place)
     workRoute=target
@@ -295,6 +296,7 @@ export function guide(stage,pip,{navigate,sound,voice,onPreference}){
     if(document.body.dataset.pipFlight!==String(!pip.flight.settled))document.body.dataset.pipFlight=String(!pip.flight.settled)
   }
   return {update,view,tick,prompt,hover,toggleQuiet,
+    greet(){once=false},
     context(nextMode,nextConfirm){
       if(mode!==nextMode||confirm!==nextConfirm){
         mode=nextMode;confirm=nextConfirm

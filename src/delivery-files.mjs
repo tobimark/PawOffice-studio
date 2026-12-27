@@ -335,6 +335,20 @@ export function stageFiles({source,root}){
       }
     }
     return {cwd,inspect:()=>guarded(inspect),apply:expectedHash=>guarded(()=>apply(expectedHash)),
+      // Used only for the two built-in lesson edits. Check the whole
+      // snapshot as well as the file bytes before replacing the copy.
+      editCopy(input,expectedHash){
+        return guarded(()=>{
+          const state=snapshot()
+          requireThat(fingerprint(state.map)===expectedHash,conflict)
+          const proof=check(cwd,state,'Edit',input)
+          const before=state.map.get(proof.file)
+          requireThat(before)
+          publish(join(cwd,proof.file),before,{raw:proof.preview.after})
+          requireThat(inspect().hash===proof.nextTreeHash,conflict)
+          return proof.nextTreeHash
+        })
+      },
       checkTool(name,input){
         try{return check(cwd,snapshot(),name,input)}
         catch(error){return {ok:false,reason:error.safeMessage||unsafe}}

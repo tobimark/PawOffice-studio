@@ -7,7 +7,7 @@ import {basename,join,resolve,relative} from 'node:path'
 import {lstatSync,mkdirSync,mkdtempSync,realpathSync} from 'node:fs'
 import {stageFiles} from './delivery-files.mjs'
 import {checkDelivery,describeChecks,isDeliveryTest} from './delivery-check.mjs'
-import {seedClock,demoBrief} from './delivery-demo.mjs'
+import {seedClock,demoBrief,repairs} from './delivery-demo.mjs'
 import {fail,visible} from './observations.mjs'
 import {short} from './host.mjs'
 import {launch,projectBudget} from './claude.mjs'
@@ -43,13 +43,15 @@ function storage(path){
 
 export function deliveryMount({base,directory,select=choose,execute=launch,verify=checkDelivery}){
   return async ({kind,model})=>{
-    const demo=kind==='demo'
+    const lesson=kind==='lesson',demo=lesson||kind==='demo'
     const source=demo?mkdtempSync(join(storage(join(base,'projects')),'Tide-')):directory??await select()
     if(!source)return null
-    if(demo)seedClock(source)
+    const seeded=demo&&seedClock(source)
     const root=storage(join(base,'staged'))
     const bench={...stageFiles({source:resolve(source),root}),delivery:true}
     const initial=bench.inspect()
+    if(lesson&&(initial.files.length!==Object.keys(seeded).length||initial.files.some(f=>seeded[f.name]!==f.after)))
+      throw fail('教学工程已改变，请新开一份。')
     const protectedTests=new Set(initial.files.map(f=>f.name).filter(isDeliveryTest))
     const allowTool=bench.checkTool
     bench.checkTool=(name,input)=>{
@@ -58,7 +60,7 @@ export function deliveryMount({base,directory,select=choose,execute=launch,verif
         return {ok:false,reason:'已接入的测试只供核验。请修复实现，或另建补充测试。'}
       return check
     }
-    const delivery={demo,name:basename(source),location:resolve(source),reveal:windows,
+    const delivery={demo,lesson,name:basename(source),location:resolve(source),reveal:windows,
       example:demo?demoBrief:'',checks:describeChecks(bench.cwd),count:initial.files.length,skipped:initial.skipped}
     const id=basename(bench.cwd)
     let session=randomUUID(),resume=false,closed=false,applied=false,test=null
@@ -86,12 +88,33 @@ export function deliveryMount({base,directory,select=choose,execute=launch,verif
       verifyHash(trusted)
       const passed=result.checks.filter(c=>c.ok).length,total=result.checks.length
       test={...result,passed,total,log:visible(result.log,4000),hash:trusted,actual:[]}
-      Object.assign(inspection,{status:result.ok?'done':'failed',note:passed+' / '+total,hash:trusted})
+      Object.assign(inspection,{status:result.ok?'done':'failed',note:'工坊检查 '+passed+' / '+total,hash:trusted})
       emit()
       return result.ok
     }
+    async function teach({brief,signal,report,ask}){
+      if(brief!==demoBrief||trusted!==initial.hash)throw fail('这份练习仅可使用一次内置修复。')
+      const calls=[]
+      const emit=()=>report({calls,children:[],project:inspect(),status:'working'})
+      for(const [file_path,old_string,new_string] of repairs){
+        signal.throwIfAborted()
+        verifyHash(trusted)
+        const call={kind:'Edit',id:randomUUID(),label:file_path,actor:'Mica',origin:'lesson',status:'running'}
+        calls.push(call)
+        emit()
+        trusted=bench.editCopy({file_path,old_string,new_string},trusted)
+        call.status='done'
+        emit()
+      }
+      const summary='已在教学副本中装入两处预设修复。clock.js 逐秒计到零，app.js 在暂停时显示“继续”。'
+      const answer=await ask({kind:'Check',actor:'Mica',detail:describeChecks(bench.cwd),repair:false,hash:trusted})
+      signal.throwIfAborted()
+      if(!answer.allow)return {hash:trusted,summary,issue:'verification',reason:'已跳过复测。两处修改留在教学副本，可回桌单独试机。'}
+      const passed=await check(signal,calls,emit)
+      return {hash:trusted,summary,issue:'verification',reason:passed?'':'复测未通过，请查看试机记录。'}
+    }
     return {
-      delivery,limits,inspect,
+      delivery,limits:lesson?{}:limits,inspect,
       describe(hash){
         verifyHash(trusted)
         if(hash!==trusted)throw fail('副本发生变化，请重新接入。')
@@ -103,7 +126,7 @@ export function deliveryMount({base,directory,select=choose,execute=launch,verif
         const ok=await check(signal,calls,()=>report({calls,children:[],project:inspect(),status:'working'}))
         return {hash:trusted,issue:'verification',reason:ok?'':'试机没有通过，请查看日志。'}
       },
-      get session(){return short(session)},
+      get session(){return lesson?null:short(session)},
       get resumable(){return resume},
       close(){closed=true},
       reveal(){
@@ -120,6 +143,7 @@ export function deliveryMount({base,directory,select=choose,execute=launch,verif
       },
       async turn({brief,signal,report,ask}){
         verifyHash(trusted)
+        if(lesson)return teach({brief,signal,report,ask})
         applied=false
         let calls=[],children=[]
         const emit=()=>report({calls,children,project:inspect(),status:'working'})

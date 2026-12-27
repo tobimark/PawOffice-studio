@@ -18,7 +18,7 @@ const mount=deliveryMount({base,async execute({bench,resume},{report,brief}){
   if(retry)assert.match(brief,/暂停后可以继续/)
   const file=retry?'app.js':'clock.js'
   const entry=bench.inspect().files.find(f=>f.name===file)
-  const text=retry?entry.after.replace("timer ? '暂停' : '开始'","timer ? '暂停' : remaining && remaining < duration ? '继续' : '开始'"):entry.after.replace('seconds <= 2','seconds <= 0')
+  const text=retry?entry.after.replace("timer ? '暂停' : '开始'","timer ? '暂停' : paused ? '继续' : '开始'"):entry.after.replace('seconds <= 2','seconds <= 0')
   const proof=bench.checkTool('Write',{file_path:file,content:text})
   assert(proof.ok,proof.reason)
   const call={kind:'Edit',actor:'Mica',id:'edit-'+attempt,status:'running',label:file,origin:'host'}
@@ -122,7 +122,13 @@ try{
   await p.locator('[data-op="mount"]').first().waitFor()
   assert(!job.delivery)
   await p.goto(pathToFileURL(join(source,'index.html')).href)
+  // A pause before the first tick is still a pause.
+  await p.keyboard.press('Space')
+  await p.keyboard.press('Space')
+  assert.equal(await p.locator('#start').textContent(),'继续')
+  assert.equal(await p.locator('#dial').textContent(),'25:00')
   await p.locator('[data-seconds="5"]').click()
+  assert.equal(await p.locator('#start').textContent(),'开始')
   await p.locator('#start').click()
   await p.waitForFunction(()=>document.querySelector('#dial').textContent==='00:04')
   await p.locator('#start').click()
@@ -134,7 +140,7 @@ try{
   assert.deepEqual(errors,[])
   console.log('delivery OK, no model, real verifier, 2 attempts')
 }catch(e){
-  console.log(job?.status,job?.reason,job?.mountError,await p.locator('.near').allInnerTexts())
-  await shot('problem')
+  console.log(job?.status,job?.reason,job?.mountError,await p.locator('.near').allInnerTexts().catch(()=>[]))
+  await shot('problem').catch(()=>{})
   throw e
 }finally{await browser.close();app.close()}

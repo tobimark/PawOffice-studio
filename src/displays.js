@@ -109,6 +109,7 @@ export function rackView(s,ui,close){
     '<div class="keyrow">'+b('mute','声场　'+audio[ui.audio],'row')+b('mix','调音　›','row')+'</div>'+
     (s.kind==='code'?b('quiet','皮普　'+(ui.quiet?'只提醒要事':'常规提示')+'　/　H 随时呼叫','row'):'')+
     b('bars','左墙信号　待机 / 彩条 / 节目','row'),b('main','返回线路'))
+  if(s.delivery?.lesson)return pane(title('本机教学')+hint('只使用预设修复和本机测试，不连接模型。请先在笔记本退出教学，再切换线路。'),btn('desk','回笔记本 ↗'))
   if(mode==='model'&&!local)return pane('<div class="keyrow"><b>选择模型</b><input type="search" aria-label="搜索模型" placeholder="检索型号" id="filter"></div><div class="choices"></div>',b('main','返回')+b('prev','◀')+'<span id="count"></span>'+b('next','▶'))
   if(OFFLINE&&mode==='host')return pane(title('本地演练')+hint('离线页只在内存中运行。启动本机服务可连接 Claude Code。'),b('main','返回'))
   if(code&&mode==='model'&&local)return pane(title('本地预设')+hint('演练按预设运行，不调用模型。')+

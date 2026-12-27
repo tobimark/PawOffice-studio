@@ -53,7 +53,7 @@ const blue = ['#79b2bd','#31586c','#1f394c','#142c3d']
 function tile(rows,palette,scale,ink=navy) {
   const w = rows[0].length
   const h = rows.length
-  const canvas = document.createElement('canvas')
+  const canvas = typeof document==='undefined' ? new OffscreenCanvas(w+2,h+3) : document.createElement('canvas')
   canvas.width = w+2
   canvas.height = h+3
   const ctx = canvas.getContext('2d')

@@ -31,7 +31,7 @@ import {rounds,idleWait,acts} from './rounds.js'
 import {cabling} from './cabling.js'
 import {freight} from './freight.js'
 
-export async function createRoom({pack,onPick,review,onPreference}){
+export async function createRoom({pack,onPick,review,onPreference,opening,sunrise}){
   const canvas=document.getElementById('view')
   async function report(fraction,label){
     document.getElementById('load').style.setProperty('--progress',fraction)
@@ -48,7 +48,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   let prefs
   if(!review)try{prefs=localStorage}catch{}
   const actors=crew(stage),sound=quietRoom(prefs),glass=fittings(stage),broadcast=receiver()
-  const weather=barometer(stage,sound,review)
+  const weather=barometer(stage,sound,review,sunrise)
   const tube=receiverView(stage,sound)
   const board=switchboard(stage)
   const belt=freight(stage,plant)
@@ -364,9 +364,11 @@ export async function createRoom({pack,onPick,review,onPreference}){
   await report(.57,'接通工作台')
   simulate(0)
   skipDarkLights(scene)
+  if(opening)await opening.badges()
+  sound.prepare()
   renderer.setRenderTarget(stage.rt)
   const compiled=renderer.compileAsync(scene,camera)
-  sound.prepare()
+  if(opening)await report(.67,'准备光影')
   await compiled
   await report(.76,'校准玻璃反射')
   draw()
@@ -482,8 +484,9 @@ export async function createRoom({pack,onPick,review,onPreference}){
   })
   simulate(0)
   draw()
+  let waiting=!!opening
   renderer.setAnimationLoop(time=>{
-    if(document.hidden)return
+    if(document.hidden||waiting)return
     const elapsed=last===null?0:Math.min(.1,Math.max(0,(time-last)/1000))
     const dt=review?review.advance(elapsed):elapsed
     last=time
@@ -503,6 +506,7 @@ export async function createRoom({pack,onPick,review,onPreference}){
   })
   return {
     update,
+    enter(){waiting=false},
     helper,weather,tube,
     glass, get settled(){return frame.settled&&!tube.active},
     say(id,text){voice.say(id,text,s.t)},

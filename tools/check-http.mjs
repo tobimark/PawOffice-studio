@@ -27,6 +27,7 @@ const exercise=async app=>{
   await status(get('/.local/samples'),404)
   await status(get('/lab'),404)
   await status(get('/command'),404)
+  await status(get('/preview'),404)
   await status(get('/replay.json'),404)
   const start={seq:0,action:'start',brief:'检查样例'}
   await status(send(start,{origin:'https://invalid.test'}),403)
@@ -64,7 +65,7 @@ finally{app.close()}
 for(const lab of [true,false]){
   const offline=await listen({html:'offline',backend:'archive',lab})
   try{
-    for(const [path,method] of [['events','GET'],['command','POST']]){
+    for(const [path,method] of [['events','GET'],['command','POST'],['preview','POST']]){
       const res=await fetch(offline.origin+'/'+path,{method,headers:{Origin:offline.origin,'Content-Type':'application/json'}})
       assert.equal(res.status,404)
     }

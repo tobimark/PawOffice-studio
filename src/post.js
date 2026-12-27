@@ -39,12 +39,12 @@ function stationery(type){
   map.magFilter=NearestFilter
   return map
 }
-export function courier(pip){
+export function courier(pip,paint=stationery){
   const carrier=new Group()
   carrier.name='Pip · letter clip'
   pip.add(carrier)
   carrier.position.set(0,-.415,.14)
-  const textures=new Map(['permission','question','approval','complete'].map(k=>[k,stationery(k)]))
+  const textures=new Map(['permission','question','approval','complete'].map(k=>[k,paint(k)]))
   const card=new MeshBasicMaterial({map:textures.get('permission')})
   const brass=new MeshBasicMaterial({color:0xb5834e})
   const joint=new MeshBasicMaterial({color:0x263344})
@@ -78,7 +78,11 @@ export function courier(pip){
     old=angle
     carrier.rotation.z=-angle*.76+delta+.033*Math.sin(3*s.t)
     carrier.rotation.x=-.19-pip.rotation.x*.77+.051*Math.sin(s.t*3.1)
-    carrier.rotation.y=-pip.rotation.y*.65
+    // Flight keeps a continuous yaw across turns. Cancel every full turn,
+    // then let the paper follow a small part of the glance without snapping
+    // at ±π or turning its printed face away from the room.
+    const yaw=pip.rotation.y
+    carrier.rotation.y=-yaw+.35*Math.sin(yaw)
   }
   return {tick,attach(hot){
     // Clicking the paper is a visit, never a signature.

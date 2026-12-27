@@ -49,8 +49,8 @@ function pen(body,socket,graphite){
   return nib
 }
 
-export async function createIntroPip(){
-  const {scene} = await unpack(PIP_ASSET)
+export async function createIntroPip(asset){
+  const {scene} = await unpack(asset)
   const body = new THREE.Group()
   const model = scene.getObjectByName('Pip')
   model.scale.setScalar(1.55)

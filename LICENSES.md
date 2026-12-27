@@ -12,7 +12,7 @@
 | 复用设备 | Workshop 的咖啡桌、杯子、夹心饼干、墙屏及 Rivet 的机械鸟，GLB 沿用上一版资产。六轴运动链保留原关节定义。本地修改版的控制、材质、声音和场景代码见 src。 |
 | 本轮 Blender 文件 | Deck、Bank、Lamps、Workcells、Swell 在本目录中为本项目制作。Belt 基于项目已有传送带，改为制版线、开关和晶片。对应的导出和制作脚本在 assets 和 tools。 |
 | 画面与声音 | 城市、光场、材质、工作台图样、图标和片头图形均由本地模型或代码生成。音乐、环境、角色和设备音色经 Web Audio 合成。没有加入网络音频、外部贴图、字体文件或生成概念图。界面使用系统字体。 |
-| 软件 | Three.js 0.187.0 和 Addons 使用 [Three.js MIT 许可](https://github.com/mrdoob/three.js/blob/r187/LICENSE)。发行页含 three.js authors 与原文件随附的 Arjun Barrett MIT 许可全文。Blender、Playwright、Chrome、Rolldown 和 FFmpeg 作为开发与验证工具，未捆绑其可执行文件。 |
+| 软件 | Three.js 0.187.0 和 Addons 使用 [Three.js MIT 许可](https://github.com/mrdoob/three.js/blob/r187/LICENSE)。发行页含 three.js authors 与原文件随附的 Arjun Barrett MIT 许可全文。Playwright 1.64.1 通过 npm 安装，按 Apache-2.0 许可使用。在线网页预览与验证通过它启动本机 Chrome。发行页不捆绑 Playwright、Chrome、Blender、Rolldown 或 FFmpeg 的可执行文件。 |
 
 沿用以上制作来源。当前机体与工位详见 catalog.json，现行甲板为 Gallery。
 

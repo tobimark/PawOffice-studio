@@ -8,7 +8,7 @@ import {join} from 'node:path'
 import {file} from '../src/page.mjs'
 import {strict as assert} from 'node:assert'
 
-export async function recorder(page,output){
+export async function recorder(page,output,{gainDb=0}={}){
   const ffmpeg=process.env.FFMPEG_EXE||execFileSync('python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],{encoding:'utf8',windowsHide:true}).trim()
   const root=fileURLToPath(file('../.cache/record/'))
   mkdirSync(root,{recursive:true})
@@ -54,6 +54,7 @@ export async function recorder(page,output){
   })
   return {
     start:()=>cdp.send('Page.startScreencast',{format:'jpeg',quality:94,everyNthFrame:1}),
+    elapsed:()=>start?+(Date.now()/1000-start).toFixed(3):0,
     async close(success){
       if(ended)return
       ended=true
@@ -66,10 +67,12 @@ export async function recorder(page,output){
       const sound=join(dir,'sound.webm')
       writeFileSync(sound,Buffer.from(audio.data,'base64'))
       const seconds=(frames+1)/fps
+      // Match the recording level without changing the player's mixer.
+      const filters=gainDb?['-af','aresample=async=1:first_pts=0,volume='+gainDb+'dB,afade=t=out:st='+Math.max(0,seconds-1.5)+':d=1.4','-t',String(seconds)]:[]
       execFileSync(ffmpeg,['-v','error','-y','-i',video,'-itsoffset',String(audio.start-start),'-i',sound,
-        '-c:v','copy','-c:a','aac','-b:a','160k','-movflags','+faststart',output],{windowsHide:true})
+        ...filters,'-c:v','copy','-c:a','aac','-b:a','160k','-movflags','+faststart',output],{windowsHide:true})
       const measured=spawnSyncVolume(ffmpeg,output)
-      const data={seconds,fps,samples,offset:audio.start-start,...measured}
+      const data={seconds,fps,samples,offset:audio.start-start,...(gainDb?{gainDb}:{}),...measured}
       writeFileSync(output+'.json',JSON.stringify(data,null,2))
       console.log('Recording',output,data)
     }

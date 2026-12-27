@@ -25,6 +25,11 @@
     "test:pip": "node tools/pip-tour.mjs",
     "test:tabs": "node tools/check-tabs.mjs",
     "test:delivery": "node tools/check-delivery.mjs",
+    "test:opening": "node tools/check-opening.mjs",
+    "test:first": "node tools/first-shift.mjs",
+    "test:preview": "node tools/check-preview.mjs",
+    "film:first": "node tools/first-shift.mjs --film",
+    "measure:first": "node tools/first-shift.mjs --measure",
     "test:cli": "node tools/cli-lab/probe.mjs && node tools/turn-check.mjs --resume && node tools/turn-check.mjs --write && node tools/turn-check.mjs --deny && node tools/turn-check.mjs --cancel && node tools/turn-check.mjs --expire && node tools/play.mjs --fixture --tour",
     "test:light": "node tools/check-light.mjs",
     "measure": "node tools/measure-p1.mjs",
@@ -38,9 +43,7 @@
   "dependencies": {
     "three": "0.187.0",
     "zod": "4.6.7",
-    "rolldown": "1.0.0"
-  },
-  "devDependencies": {
+    "rolldown": "1.0.0",
     "playwright": "1.64.1"
   }
 }

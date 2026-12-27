@@ -124,8 +124,10 @@ function runTest(cwd,name,signal,timeout){
       if(stopped)return resolveTest({ok:false,detail:stopped})
       const output=Buffer.concat(chunks).toString('utf8')
       const tally=/# tests (\d+)\r?\n# suites \d+\r?\n# pass (\d+)\r?\n# fail (\d+)\r?\n# cancelled (\d+)\r?\n# skipped (\d+)\r?\n# todo (\d+)/.exec(output)
+      const cases=tally&&{total:+tally[1],passed:+tally[2],failed:+tally[3],
+        failures:[...output.matchAll(/^not ok \d+ - (.+)$/gm)].slice(0,6).map(m=>sanitise(m[1],cwd).slice(0,100))}
       if(code===0&&tally&&+tally[2]>0&&+tally[3]===0&&+tally[4]===0){
-        return resolveTest({ok:true,detail:tally[2]+'/'+tally[1]+' 通过'})
+        return resolveTest({ok:true,cases,detail:tally[2]+'/'+tally[1]+' 通过'})
       }
       // A failed assertion and its location usually fit on the CRT.
       // Keep several of them before showing a long framework stack.
@@ -134,7 +136,7 @@ function runTest(cwd,name,signal,timeout){
           .replace(/^  (?:---|duration_ms:.*|type:.*|failureType:.*)\r?\n/gm,'')
           .trim().slice(0,520))
       const diagnosis=tally?tally[2]+'/'+tally[1]+' 通过\n':code===0?'没有可确认的 node:test 通过记录。\n':''
-      resolveTest({ok:false,detail:diagnosis+sanitise(errors.length?errors.join('\n'):output,cwd)})
+      resolveTest({ok:false,cases,detail:diagnosis+sanitise(errors.length?errors.join('\n'):output,cwd)})
     })
   })
 }
@@ -142,8 +144,8 @@ function runTest(cwd,name,signal,timeout){
 export async function checkDelivery(cwd,{signal}={}){
   signal?.throwIfAborted()
   const checks=[],logs=[]
-  const add=(name,ok,detail='')=>{
-    checks.push({name,ok})
+  const add=(name,ok,detail='',cases)=>{
+    checks.push({name,ok,...(cases?{cases}:{})})
     logs.push((ok?'通过':'失败')+' · '+name+(detail?'\n'+detail:''))
   }
   try{
@@ -170,7 +172,7 @@ export async function checkDelivery(cwd,{signal}={}){
         if(timeout<=0){add('测试超时',false,'部分测试未运行。');break}
         const result=await runTest(cwd,name,signal,timeout)
         signal?.throwIfAborted()
-        add('node:test · '+name,result.ok,result.detail)
+        add('node:test · '+name,result.ok,result.detail,result.cases)
       }
     }else if(tests.length)logs.push('静态检查未通过，没有执行 Node 测试。')
     if(!tests.length)logs.push('未找到 Node 测试，仅做静态检查。')

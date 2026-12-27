@@ -54,13 +54,15 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
   const pack={assets,...JSON.parse(read('lighting.json'))}
   const license=read('../node_modules/zod/LICENSE').trim().replaceAll('\r','')
   const header=read('licenses.txt')+'\n/*!'+license+'*/\nconst PACK='+JSON.stringify(pack)+';'
-  const bundle=await rolldown({input:fileURLToPath(file('client.js')),platform:'browser'})
-  let script
-  try{
-    const {output}=await bundle.generate({format:'iife',minify:true})
-    assert.equal(output.length,1)
-    script=output[0].code
-  }finally{await bundle.close()}
+  async function compile(name){
+    const bundle=await rolldown({input:fileURLToPath(file(name)),platform:'browser'})
+    try{
+      const {output}=await bundle.generate({format:'iife',minify:true})
+      assert.equal(output.length,1)
+      return output[0].code
+    }finally{await bundle.close()}
+  }
+  const [script,worker]=await Promise.all([compile('client.js'),compile('signature-worker.js')])
   const template=read('./engine/index.html')
   const style=read('./engine/style.css')+read('panel.css')+read('terminal.css')+read('desk.css')
   const labStyle=lab?read('lab.css'):''
@@ -71,7 +73,7 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
     if(take)tracks.push(...[take].flat())
     instrumentation='const LAB_TRACKS='+JSON.stringify(tracks).replaceAll('<','\\u003c')+';\n'+read('lab-bridge.js')
   }
-  const client=script.replaceAll('</script','<\\/script')
+  const client=('const SIGNATURE='+JSON.stringify(worker)+';\n'+script).replaceAll('</script','<\\/script')
   function render(trial){
     const flags='const OFFLINE='+!!(trial||local)+', LEGACY='+!!(!trial&&legacy)+';'
     return template.replace('/*STYLE*/',()=>style+(trial?'':labStyle))

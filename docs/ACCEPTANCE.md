@@ -1,5 +1,45 @@
 # 工作室验收
 
+## 2026-12-28 · 第一份委托，修好潮汐专注钟
+
+[一分钟短片](../src/evidence/first-shift/PawOffice-First-Shift-Short.mp4) · [完整实录](../src/evidence/first-shift/PawOffice-First-Shift.mp4) · [交付后的专注钟](../src/evidence/first-shift/focus/index.html) · [启动工作室](../Start-Workshop.cmd)
+
+**复现**　双击启动器，等米卡挥手后在笔记本点「开始教学」。按 H 可问皮普下一步。每次会创建新的教学工程，使用明示的预设修复。文件、试机、浏览器、备份和写回均在本机实际运行。未向付费模型发起请求。实录、截图、临时工程和导出的网页只保留在验收机器上。
+
+| 看哪里 | 本机核对结果 |
+| --- | --- |
+| [片头](../src/evidence/first-shift/signature.png)和[进场](../src/evidence/first-shift/welcome.png) | 皮普翻身、写字、点爪印，米卡挥手后带路。复访、跳过、长按、减少动态效果、缺少画布支持和另一个标签已接单均有覆盖。手动看别处或打开手册时不抢镜头。 |
+| [首次试机](../src/evidence/first-shift/red.png) | Node 实跑 4 条用例，2 条通过。失败项为「最后两秒逐秒递减」「暂停后可以继续」。启动测试失败或报告过期时不进入教学修复。 |
+| [核对改动](../src/evidence/first-shift/diff.png)和[复测](../src/evidence/first-shift/tests.png) | 仅修改副本的 `clock.js` 和 `app.js`。展开差异就能看到修改前后两行。复测 4/4 通过，写回批准前原件仍有旧逻辑。 |
+| [按下暂停](../src/evidence/first-shift/paused.png)和[最后一秒](../src/evidence/first-shift/final-second.png) | 临时 Chrome 并排运行两版，点击同一位置。左边显示「开始」，右边显示「继续」。继续倒数时，左边已经归零，右边仍显示 00:01。另测切换[宽屏](../src/evidence/first-shift/wide.png)。 |
+| [确认交付](../src/evidence/first-shift/apply.png)和[回执](../src/evidence/first-shift/delivered.png) | 写回后核对原件及备份。另将交付版四个网页文件逐一与副本比对，断网打开 `index.html`，连续两次按空格也可在第一秒结束前暂停。继续后经过 [00:01](../src/evidence/first-shift/clock.png) 再到 00:00。 |
+
+**独立试玩和交叉审查**　另一轮 1366 × 768 脚本试玩从进入工坊到写回约 64 秒，约 72 秒退出，未调用 CLI。试玩发现「3/4 项检查通过」容易被误解为只有一个故障。现在单列工坊检查与 Node 用例数。交叉审查后补测了预览首帧宽度、切换画面后的焦点、临时浏览器启动失败，以及试机进程异常时的修复限制。
+
+**回归发现**　离线演练第二次点皮普的改动签曾超时。旧夹具在转向多绕两圈时将纸面转到了背后。[回归测试](../src/pip-test.mjs)加载原始模型，给飞行方向加减整圈，用全景相机向改动签和交付信各做 360 次射线点选。修复后 720 次都命中正面，Chrome 也能从[改动签](../src/evidence/p2/pip-walk/22-second.png)去投影台、从[交付信](../src/evidence/p2/pip-walk/24-result.png)回桌。点纸件未触发批准。
+
+**实测**　Windows、Chrome 159、1920 × 1080，录屏、截图和测帧分开运行。下表为前台 `requestAnimationFrame` 间隔，单位为毫秒，保留长帧。签名用工作线程计时，其他行用主线程计时。并排试跑这一行统计工坊的帧间隔，网页预览画面以较低频率更新。
+
+| 区间 | 样本 | 中位数 | P95 | 最长 |
+| --- | ---: | ---: | ---: | ---: |
+| [启动至笔记本](../src/evidence/first-shift/measure.json)，含加载、片头与进场 | 724 | 17.8 | 18.6 | 1640.6 |
+| [签名落笔](../src/evidence/first-shift/opening.json)，排除徽章等待 | 321 | 17.7 | 18.2 | 18.6 |
+| 到桌后至交付、退出 | 2069 | 17.8 | 18.2 | 107.1 |
+| 其中并排试跑 | 433 | 17.8 | 18.2 | 18.8 |
+
+这次未录屏测量从打开页面到笔记本约 20.2 秒，到交付回执约 56.9 秒。桌边之后有 4 次间隔超过 50 毫秒，最长一次在启动预览时。冷启动仍会等房间编译，Esc 跳过签名，加载还需要完成。同一轮 Chrome 的另一个标签跳过后约 4.6 秒到桌。带截图的[首单实测](../src/evidence/first-shift/play.json)用时约 65.4 秒，[960 × 600 小窗](../src/evidence/first-shift/compact.json)跳过片头后约 54.5 秒交付。所有用时均来自自动操作，不能推断新玩家需要多久。
+
+**影片**　`npm run film:first` 在 Chrome 重走教学，保留等待、镜头移动和场内声音。录制时在实际鼠标位置画出指针和点击圈，抵达工坊后才解锁音频。短片从该次录制剪出，加入字幕并放大代码和双钟细节。第 41 秒看暂停，第 46 秒看 00:00 和 00:01。两份 1080p H.264 / AAC 文件均已完整解码并试听。完整实录 104.93 秒、3148 帧，短片 60 秒、1800 帧。
+
+**复跑记录**
+
+- `npm run build`、`npm run verify` 通过，156 项单元测试无失败、无跳过。清单核对 24 份运行模型、259 份源文件和三个独立页面。另跑 `npm run test:pip` 验证交接。
+- `npm run test:opening` 覆盖 11 个进场情形。另跑 `node tools/check-intro.mjs` 核对独立片头和重播，`npm run test:atlas` 覆盖 225 种选择。`npm run test:audio`、`npm run test:weather` 通过。
+- `npm run test:first`、`node tools/first-shift.mjs --compact`、`npm run measure:first` 完成首单。预选目录另用临时文件验证，进入教学后内容未变。
+- `npm run test:delivery` 使用模拟编辑与真实文件。`npm run test:preview` 覆盖普通工程、嵌套网页、模块与样式、滚动、按键、切换尺寸、撤销和未发送草稿。`npm run test:tabs` 覆盖跨页决定。`npm run test:cli` 使用本机 CLI 和回环模型桩。
+
+**适用范围**　普通工程的预览面向可信的免安装小网页，只从快照读取 HTML、脚本和样式。不同版本分用离线上下文，预览不替代试机。关闭预览、工坊状态更新或超时会使凭据失效。没有验证依赖外部 API 的应用或真实模型自行修复的成功率。详见[运行时](AGENT_RUNTIME.md)。
+
 ## 2026-12-25 · 15–24 号角色实验（已弃用）
 
 以下为历史验收。全部角色及动作已移至[归档](../archive/studies-15-24/README.md)，当前图鉴仅保留前 14 位。

@@ -3,13 +3,14 @@
 import {active,needsDecision,seats,stationFor} from './roles.js'
 import {currentChild,deviceFor,seatState} from './signals.js'
 import {seed,testSignal} from './beacon.js'
+import {clockFault} from './delivery-state.js'
 
 const desk=['desk','米卡的书桌'],hall=['halo','中央投影台'],help=['more','设备索引'],record=['record','查看记录']
 const tests=['tests','逐拍核对'],room=['room','回全景'],results=['results','查看成果'],next=['compose','继续委托']
 export const labels={Read:'读取文件',Edit:'修改程序',Write:'写入程序',Grep:'检索内容',Glob:'查找文件',Agent:'派遣子任务',Test:'试机',AskUserQuestion:'提问',Bash:'执行命令'}
 const sample=['sample','看样例'],crew=['crew','找伙伴'],diff=['diff','看完整差异']
 const files=['sample','核对文件'],log=['tests','试机记录']
-const decisionLabel=job=>job.gate?.kind==='Check'?'确认试机':job.gate?.kind==='Apply'?'核对交付':'核对改动'
+const decisionLabel=job=>job.gate?.kind==='Preview'?'预览网页':job.gate?.kind==='Check'?'确认试机':job.gate?.kind==='Apply'?'核对交付':'核对改动'
 export const hasNodeChecks=t=>t?.checks?.some(c=>c.name.startsWith('node:test · '))
 export function inspection(t){
   if(!t)return '当前版本未检查'
@@ -49,6 +50,8 @@ export function pointAt(job,key){
     if(k==='rack')return '右墙 · 声音与显示'
   }
   if(k==='Mica'&&(active(job)||needsDecision(job)))return '米卡 · 去投影台'
+  if(job.delivery?.lesson&&(k==='desk'||k==='Mica'))return '米卡 · 第一份委托'
+  if(job.delivery?.lesson&&k==='halo'&&job.status==='permission')return '中央投影台 · 核对修复'
   if(k==='desk'||k==='Mica')return '米卡 · '+(job.status==='complete'?'查收结果':active(job)?'本轮委托':needsDecision(job)?'查看原件':'写委托')
   if(k==='halo'&&needsDecision(job))return '中央投影台 · '+({permission:'确认发送',question:'回答米卡',approval:decisionLabel(job)})[job.status]
   if(k==='screen'&&job.project?.test?.actual?.length)return '左墙 · 看信标的实测节拍'
@@ -92,11 +95,24 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
     if(place==='halo')return card('place','halo','这是当时的分工和回报。用左上角的时间轴回看过程。',record,crew,room)
   }
   if(job.delivery){
+    if(job.delivery.lesson&&job.project?.error&&['desk','halo'].includes(place))return card('place','desk','无法核对教学副本。请退出教学并新建一份。',record,room)
+    if(job.delivery.lesson&&place==='halo'&&!active(job)&&!confirm){
+      if(clockFault(job.project))return card('place','halo','两项用例失败。可以先看试机记录，再点「回桌修复」。',log,desk,room)
+      if(job.status==='failed')return card('place','halo','请先核对操作记录。回笔记本还可以单独试机。',record,desk,room)
+      if(job.status==='idle')return card('place','halo','请回桌点「单独试机」，再到这里确认运行。',desk,files,room)
+    }
+    if(job.delivery.lesson&&place==='rack')return card('place','rack','教学不会使用模型。要接入自己的工程，先回笔记本退出教学。',desk,room)
     if(place==='run')return card('place','run','这里显示工程检查状态。到左墙接收机看试机记录和日志。',log,diff,room)
     if(place==='edit')return card('place','edit','米卡先修改工程副本。交付前，到投影台确认写回。',diff,files,room)
     if(place==='screen')return card('place','screen','左墙可核对工程副本和试机记录。点文件名展开查看。',files,diff,log)
     if(place==='desk'&&!active(job)){
       if(confirm==='eject')return card('place','desk','退出会清空当前工程会话。未交付的修改不会写回。',diff,help)
+      if(job.delivery.lesson){
+        if(job.project.applied)return card('place','report','已交付。回执里有专注钟和备份的位置。双击 index.html 就能使用。',results,log,room)
+        if(job.project.files.some(f=>f.changed))return card('place','desk',t?.ok?
+          '点「预览网页」，试跑五秒。暂停时看右边是否显示「继续」，再看最后一秒。':'请核对修改。单独试机通过后，才能交付到教学目录。',diff,log,room)
+        return card('place','desk',clockFault(job.project)?'先看试机记录，再送到投影台。教学只装入两处预设修复。':'点「单独试机」复现问题。只检查新建的教学副本，不调用模型。',t?log:files,room,help)
+      }
       if(job.manualTest&&job.status==='complete'&&mode!=='compose')return card('place','report','独立试机未调用模型。点印章查日志，回草稿可以继续委托。',log,results,next)
       if(job.status==='complete'&&mode!=='compose')return card('place','report',job.project.applied?
         '已交付。查看成果可以找到原件和备份的位置。':'核对文件差异和试机记录。通过试机的改动可从桌边申请交付。',results,diff,log)
@@ -120,7 +136,7 @@ function explainPlace(job,place,{mode='',confirm=''}={}){
     job.source==='rehearsal'?'当前是本地演练，不会调用模型。点右上角「校准」调声音和像素。':
     '这里选整个会话的线路，子任务跟随米卡。点右上角「校准」调声音。',desk,room,help)
   if(place==='desk'){
-    if(mode==='mount')return card('place','desk','选可信的本地文件夹，或让米卡先接手一份专注钟试用工程。',room,help)
+    if(mode==='mount')return card('place','desk','点「开始教学」可免费体验完整交付。要用模型，选试用工程或可信的免安装小工程。',room,help)
     if(confirm==='new')return card('place','desk','新会话从初始样例开始。点「保留会话」可以取消。',room,help)
     if(active(job))return card('place','desk','这是本轮委托。工作中可以到投影台看分工或停止，结束后再接着聊。',hall,record,room)
     if(job.status==='complete'&&mode!=='compose')return card('place','report','这张回执只显示摘要。打开成果看答复和文件，或继续这一份委托。',results,next,help)
@@ -156,6 +172,8 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   const expiry=limit?'本轮到 '+limit+' 自动停止。':''
   if(job.delivery&&needsDecision(job)&&!confirm){
     const here=manual&&place==='halo'
+    if(job.gate?.kind==='Preview')return card('ask','halo','预览会在本机临时浏览器中运行网页。请只批准可信内容。预览不影响试机和交付。',...(here?[files,diff,room]:[['halo','预览网页']]))
+    if(job.delivery.lesson&&job.status==='permission')return card('ask','halo','本机教学只在副本里装入两处固定修复，不会把委托发给模型。',...(here?[files,room]:[['halo','核对修复']]))
     if(job.status==='permission'&&here)return card('ask','halo','模型可以读取和修改工程副本。先看看文件里有没有私密内容。试机、写回原件会再请你确认。',files,room)
     if(job.gate?.manual)return card('ask','halo','单独试机在本机检查副本，未发送草稿。仅批准可信代码。',...(here?[files,diff,room]:[['halo','确认试机']]))
     if(job.gate?.kind==='Check')return card('ask','halo',here?
@@ -211,6 +229,8 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
   }
   if(job.status==='failed'){
     if(job.delivery&&job.project?.error)return card('error','desk','副本无法核对。请回桌边退出工程后重新接入。',desk,record)
+    if(job.delivery?.lesson)return card('error','run',clockFault(job.project)?
+      '复现了两处故障。看过试机记录后，回桌把修复委托送到投影台。':'请先看记录。回笔记本可重新试机，或退出教学重来。',test?log:record,desk,help)
     if(job.delivery&&job.issue==='verification')return card('error','run',test?'这版没有通过试机。核对日志后可以继续委托。':'当前副本未完成试机。请核对改动后继续委托。',log,diff,desk)
     if(job.project?.error)return card('error','desk','这个副本无法核对。去米卡桌边点「新会话」，换份样例。',desk,record)
     if(job.issue==='timeout')return card('error','desk','这轮超时了，待办已撤销。先看当前文件，再决定是否重新委托。',job.delivery?files:sample,['desk','调整委托'],record)
@@ -233,6 +253,7 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
       job.replay?'这是当时的结果。来看看协作记录。':'米卡带回了结果。下一轮还能接着聊。'
     return card(test&&!test.ok?'notice':'delivery','report',words,results,...(test?.actual?.length?[['screen','看信标']]:[]),job.replay?record:next)
   }
+  if(job.delivery?.lesson)return card('hello','desk','去笔记本点「单独试机」，找出专注钟的两处故障。',desk,files,help)
   return card('hello','desk',job.delivery?'工程已接入。到米卡桌边核对文件、写委托。':
     job.canMount&&job.config?.backend==='claude'?'在米卡的电脑上接入工程，或先试试信标样例。':'书桌收发委托，投影台核准。换模型去右墙机架。',['desk','书桌 · 写委托'],help)
 }
@@ -246,10 +267,12 @@ export function cueFor(job,kind){
   if(kind==='slow')return ['pip','还没收到新回报。投影台能查记录。']
   if(kind==='trouble')return ['pip','有伙伴没完成，米卡还在忙。']
   if(kind==='ask')return ['Mica',({
-    permission:'先看看这份委托，再决定发不发。',
+    permission:job.delivery?.lesson?'请核对这两处教学修复。':'先看看这份委托，再决定发不发。',
     question:'我有个问题，在投影台等你。',
-    approval:job.gate?.kind==='Check'?'要试机吗？来投影台看看。':job.gate?.kind==='Apply'?'交付前，请核对写回清单。':'我把改动投出来了。请你过目。'
+    approval:job.gate?.kind==='Preview'?'打开预览前，请核对网页。':job.gate?.kind==='Check'?'要试机吗？来投影台看看。':job.gate?.kind==='Apply'?'交付前，请核对写回清单。':'我把改动投出来了。请你过目。'
   })[job.status]]
+  if(kind==='error'&&job.delivery&&workLink(job)[0]==='tests')return ['Mica',job.delivery.lesson&&clockFault(job.project)?
+    '找到了两处故障，回桌修复吧。':'还没通过试机。来核对记录吧。']
   if(kind==='error')return ['Mica',({
     run:job.delivery?'还没通过试机。来核对记录吧。':'试机没通过，去梭蟹那儿看错拍吧。',
     rack:job.issue==='login'?'没连上模型。请检查机架线路。':'模型暂时不可用。去机架查线路吧。',
@@ -272,7 +295,7 @@ export function cueFor(job,kind){
 
 export function workLink(job,place='room'){
   if(!job)return
-  const label={permission:'确认委托',question:'答复米卡',approval:decisionLabel(job)}[job.status]
+  const label={permission:job.delivery?.lesson?'核对修复':'确认委托',question:'答复米卡',approval:decisionLabel(job)}[job.status]
   if(label)return ['halo',job.replay?'回看'+({permission:'委托',question:'提问',approval:'改动'})[job.status]:label]
   if(active(job)||job.status==='stopping')return ['halo','看分工']
   if(job.status==='complete')return ['desk',job.replay?'看回执':'收回执']
@@ -284,5 +307,5 @@ export function workLink(job,place='room'){
     return {run:['run','看错拍'],desk:['desk',job.project?.error?'换份样例':'调整委托'],
       rack:['rack','检查线路'],halo:['halo','看记录']}[target]
   }
-  return ['desk',job.replay?'回看委托':'写委托']
+  return ['desk',job.replay?'回看委托':job.delivery?.lesson?'第一份委托':'写委托']
 }

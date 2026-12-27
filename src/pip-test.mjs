@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Color,Group,PerspectiveCamera,Scene,Vector3} from 'three'
+import {Color,Group,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {makeWalker} from './engine/walkers.js'
 import {station} from './engine/game.js'
 import {projection} from './engine/projection.js'
 import {walkway} from './walkway.js'
 import {assistant,stops} from './pip.js'
+import {courier} from './post.js'
 import {rounds} from './rounds.js'
 import {views} from './views.js'
 
@@ -39,6 +40,40 @@ async function setup(job=idle){
   step(job,0)
   return {s,pip,driver,step,greet:()=>partner.greet(s),flight:partner.flight}
 }
+
+test('皮普连续转向跨过整圈后，投影台改动签和交付信仍正面朝外，能点中纸面',async()=>{
+  const [x,y,z,tx,ty,tz,fov]=views.room
+  const camera=new PerspectiveCamera(fov,1366/768,.01,100)
+  camera.position.set(x,y,z)
+  camera.lookAt(tx,ty,tz)
+  camera.updateMatrixWorld()
+  for(const [target,status,job] of [['halo','approval',busy],['report','complete',idle]]){
+    const {s,pip,step}=await setup(job)
+    const post=courier(pip,()=>new Texture())
+    const roots=new Map()
+    post.attach({roots})
+    const [clip]=roots.keys()
+    const card=clip.children.find(part=>part.material.map)
+    const ray=new Raycaster()
+    // Use the same fixed tap on the physical slip as the Chrome tour.
+    const point=new Vector3().fromArray(stops[target])
+    point.y-=.72
+    point.z+=.23
+    ray.setFromCamera(point.project(camera),camera)
+    s.guide={target,waiting:target==='halo'}
+    s.shot='room'
+    for(let i=0;i<540;i++){
+      step(job)
+      const turns=i%5-2
+      pip.rotation.y+=turns*Math.PI*2
+      post.tick(s,1/60,status,target)
+      if(i<180)continue
+      pip.updateWorldMatrix(true,true)
+      const hit=ray.intersectObject(pip,true).find(h=>h.object.isMesh&&h.object.visible)
+      assert(clip.visible&&hit?.object===card,target+' '+turns+' 圈，第 '+i+' 帧点不到正面')
+    }
+  }
+})
 
 test('眼灯在等候、故障和跟随间渐变，熄掉提醒时还原镜圈，不能改变推进器',async()=>{
   const {s,pip,step}=await setup()

@@ -10,6 +10,7 @@ import {openClaude,localModels} from './host.mjs'
 import {workshop} from './workshop.js'
 import {codeProject} from './claude.mjs'
 import {deliveryMount} from './delivery.mjs'
+import {previewChannel} from './web-preview.mjs'
 import {bundlePages,page,file} from './page.mjs'
 
 // Store data in one private, fixed file. Neither the client nor Claude can
@@ -44,13 +45,15 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   let rehearsal=()=>page(true)
   if(html==null)({html,rehearsal}=await bundlePages(offline,{legacy,lab,take}))
   const peers=new Set()
+  const preview=!offline&&!legacy?previewChannel():null
   const push=state=>{
+    preview?.close()
     observe(state)
     for(const peer of peers)peer.write('data: '+JSON.stringify(state)+'\n\n')
   }
   const list=offline?{}:models??localModels()
   const studio=legacy?team({open,backend,...list,...project(dir),push}):workshop({
-    backend,...list,push,source:fixture?fixtureCli?'fixture':'controller':'claude',
+    backend,...list,push,grantPreview:preview?.grant,source:fixture?fixtureCli?'fixture':'controller':'claude',
     mount:offline?undefined:mount??(fixture?undefined:deliveryMount({base:fileURLToPath(dir),directory})),
     open:offline?undefined:fixture??(options=>codeProject({...options,root:new URL('samples/',dir)}))
   })
@@ -60,7 +63,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' blob: data:; img-src blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' blob: data:; img-src blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     if('http://'+req.headers.host!==origin||req.headers.origin&&req.headers.origin!==origin)return end(403)
     if(req.method==='GET'){
       if(req.url==='/'){
@@ -83,7 +86,8 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
       }
       return end(req.url==='/favicon.ico'?204:404)
     }
-    if(offline||req.method!=='POST'||req.url!=='/command')return end(404)
+    const frame=preview&&req.url==='/preview'
+    if(offline||req.method!=='POST'||(!frame&&req.url!=='/command'))return end(404)
     if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return end(403)
     try{
       const data=[]
@@ -95,7 +99,12 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
         if(size>(legacy?2048:48*1024))return end(413)
         data.push(part)
       }
-      return end(studio.dispatch(JSON.parse(Buffer.concat(data).toString()))?204:409)
+      const input=JSON.parse(Buffer.concat(data).toString())
+      const result=frame?await preview.request(input):studio.dispatch(input)
+      if(!result)return end(409)
+      if(!frame&&!result.ticket)return end(204)
+      res.setHeader('Content-Type','application/json; charset=utf-8')
+      return end(200,JSON.stringify(result))
     }catch(e){end(e instanceof SyntaxError||e instanceof ZodError?400:500)}
   })
   server.listen(port,'127.0.0.1')
@@ -103,6 +112,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
   origin='http://127.0.0.1:'+server.address().port
   const disconnect=()=>{for(const peer of peers)peer.end()}
   return {origin,disconnect,close(){
+    preview?.close()
     studio.close()
     disconnect()
     server.close()
@@ -119,7 +129,7 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const directory=index<0?undefined:resolve(process.argv[index+1])
   const app=await listen({backend:offline?'archive':'claude',lab,take,directory})
   const entry=app.origin+(offline?'':'/#project')
-  console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'Claude Code · 接入工程')+' · '+entry+'   Ctrl+C 停止')
+  console.log('潮汐工坊 · '+(lab?'独立评审室':offline?'离线演练':'本机教学 / 接入工程')+' · '+entry+'   Ctrl+C 停止')
   if(directory)console.log('到笔记本点「接入工程 → 选择文件夹」，将使用预选目录',directory)
   if(process.platform==='win32'&&process.argv.includes('--open')){
     const {spawn}=await import('node:child_process')

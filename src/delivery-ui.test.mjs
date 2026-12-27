@@ -14,18 +14,19 @@ const halo=s=>codeHalo(s,{},true)
 
 test('工程卡匣只在支持接入的 Claude 线路显示，试用和选择分开',()=>{
   assert.match(desk(base),/data-op="mount"/)
-  assert.match(desk(base,{mode:'mount'}),/试用工程.*选择文件夹/)
+  assert.match(desk(base,{mode:'mount'}),/试用工程.*选择文件夹.*开始教学/)
   for(const state of [{...base,canMount:false},{...base,replay:true},{...base,config:{backend:'archive'},source:'rehearsal'}]){
-    assert.doesNotMatch(desk(state,{mode:'mount'}),/data-op="(folder|mount|demo)"/)
+    assert.doesNotMatch(desk(state,{mode:'mount'}),/data-op="(folder|mount|demo|lesson|preview)"/)
   }
   assert.doesNotMatch(desk({...base,mounting:true}),/data-op="(start|folder|demo)"/)
 })
 
-test('试机、发送、交付三个投影决策的范围和指引互不混淆',()=>{
+test('试机、发送、预览、交付四个投影决策的范围和指引互不混淆',()=>{
   for(const [kind,submit,words] of [
-    ['send','允许本轮',/核对隐私/],['Check','运行试机',/日志给米卡修复一次/],['Apply','确认写回',/新增或覆盖/]
+    ['send','允许本轮',/核对隐私/],['Check','运行试机',/日志给米卡修复一次/],
+    ['Preview','运行预览',/可信内容.*不计入试机.*不写回/],['Apply','确认写回',/新增或覆盖/]
   ]){
-    const state={...done,status:kind==='send'?'permission':'approval',gate:{kind,id:'r',repair:true,budget:'0.60',detail:hostile}}
+    const state={...done,status:kind==='send'?'permission':'approval',gate:{kind,id:'r',repair:true,budget:'0.60',detail:hostile,name:hostile}}
     assert.match(halo(state),/data-request="r"/)
     assert(halo(state).includes(submit))
     assert.match(halo(state),words)
@@ -38,6 +39,26 @@ test('试机、发送、交付三个投影决策的范围和指引互不混淆',
       assert.doesNotMatch(text,/signal\.js|信标|样例|<img/)
     }
   }
+})
+
+test('教学只在确认复现两项失败后引导修复，显示检查项和测试用例的区别',()=>{
+  const cases={total:4,passed:2,failed:2,failures:['最后两秒逐秒递减','暂停后可以继续']}
+  const check={name:'node:test · clock.test.cjs',ok:false,cases}
+  const test={hash:'a',ok:false,total:4,passed:3,checks:[check],log:'2/4 通过'}
+  const lesson={...base,turn:0,source:'lesson',delivery:{...delivery,lesson:true,demo:true},status:'failed',
+    manualTest:true,issue:'verification',project:{hash:'a',files:[{name:'index.html'}],test}}
+  assert.match(desk(lesson),/复现了两处故障.*试机记录.*送到投影台/)
+  assert.match(halo(lesson),/4 项测试中有 2 项失败.*回桌修复/)
+  assert.match(readout(lesson,'results'),/工坊检查 3 \/ 4 项通过/)
+  assert.match(readout(lesson,'tests'),/2\/4 用例通过.*最后两秒.*暂停后/)
+  assert.match(cueFor(lesson,'error')[1],/两处故障/)
+  assert.match(guidance(lesson,{manual:true,place:'halo'}).text,/回桌修复/)
+  const retry={...lesson,project:{...lesson.project,test:{...test,checks:[]}}}
+  assert.doesNotMatch(desk(retry)+halo(retry),/送到投影台|回桌修复|复现了两处故障/)
+  assert.match(desk(retry),/尚未复现故障.*单独试机/)
+  const gate={...lesson,status:'permission',gate:{kind:'send',id:'r'},manualTest:false}
+  assert.match(halo(gate),/装入教学修复.*不调用模型/)
+  assert.doesNotMatch(halo(gate)+desk(gate)+pointAt(gate,'halo'),/Claude Code|确认发送|待发第|可能计费/)
 })
 
 test('本机可随时独立试机，不把草稿当成已发委托，保留失败日志入口',()=>{

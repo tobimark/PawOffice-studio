@@ -1,5 +1,6 @@
 // Files for a self-contained, intentionally faulty browser app. The user
-// gets a new local original on each trial. No answer or patch is supplied.
+// gets a new local original on each trial. The guided repair is host-only
+// and never included in the files that a model receives.
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
@@ -52,23 +53,25 @@ function format(seconds) {
 if (typeof module !== 'undefined') module.exports = { tick, format }
 `,
     'app.js':`const byId = id => document.getElementById(id)
-let duration = 1500, remaining = duration, timer = null
+let duration = 1500, remaining = duration, timer = null, paused = false
 
 function render() {
   byId('dial').textContent = format(remaining)
   byId('meter').value = remaining / duration
-  byId('label').textContent = timer ? '专注中' : !remaining ? '本轮完成' : remaining < duration ? '已暂停' : '准备就绪'
+  byId('label').textContent = timer ? '专注中' : !remaining ? '本轮完成' : paused ? '已暂停' : '准备就绪'
   byId('start').textContent = timer ? '暂停' : '开始'
 }
 
-function stop() {
+function stop(pause = false) {
   clearInterval(timer)
   timer = null
+  paused = pause
 }
 
 function toggle() {
-  if (timer) stop()
+  if (timer) stop(true)
   else {
+    paused = false
     if (!remaining) remaining = duration
     timer = setInterval(() => {
       remaining = tick(remaining)
@@ -119,8 +122,21 @@ test('暂停后可以继续', () => {
   controls.start.onclick()
   assert.equal(controls.start.textContent, '继续')
   assert.equal(controls.dial.textContent, '24:59')
+  controls.reset.onclick()
+  assert.equal(controls.start.textContent, '开始')
+  controls.start.onclick()
+  controls.start.onclick()
+  assert.equal(controls.start.textContent, '继续')
+  assert.equal(controls.label.textContent, '已暂停')
+  assert.equal(controls.dial.textContent, '25:00')
 })
 `
   }
   for(const [name,content] of Object.entries(files))writeFileSync(join(dir,name),content,{flag:'wx',mode:0o600})
+  return files
 }
+
+export const repairs=[
+  ['clock.js','seconds <= 2','seconds <= 0'],
+  ['app.js',"timer ? '暂停' : '开始'","timer ? '暂停' : paused ? '继续' : '开始'"]
+]

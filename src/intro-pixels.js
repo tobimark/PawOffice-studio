@@ -52,11 +52,11 @@ export function pixelDisplay(renderer, camera) {
       }
     `
   }))
-  function resize(width,height) {
+  function resize(width,height,ratio) {
     const pixel = width>=1440 && height>=800 ? 3 : 2
     target.setSize(Math.ceil(width/pixel),Math.ceil(height/pixel))
     texel.set(1/target.width,1/target.height)
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+    renderer.setPixelRatio(Math.min(ratio,2))
     renderer.setSize(width,height,false)
   }
   function draw(scene) {

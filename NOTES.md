@@ -1,14 +1,22 @@
 # 潮汐工坊交接
 
+## 2026-12-28 · 第一份委托
+
+双击 [Start-Workshop.cmd](Start-Workshop.cmd)，到米卡的笔记本点「开始教学」。只用新建的专注钟和明示的预设修复，真实执行 Node 测试、Chrome 预览、备份和写回。无需配置或调用模型。可先看[一分钟短片](src/evidence/first-shift/PawOffice-First-Shift-Short.mp4)、[未剪实录](src/evidence/first-shift/PawOffice-First-Shift.mp4)、[关键一秒](src/evidence/first-shift/final-second.png)和[交付后的专注钟](src/evidence/first-shift/focus/index.html)。实拍与临时工程不进入 Git。
+
+教学、试用工程和自选目录共用试机、预览和交付路径。预览只支持可信的免安装小网页。在笔记本点「预览网页」，中央台授权后到左墙。并排时在任一侧点「试跑 5 秒」，开始后暂停，核对「开始 / 继续」和最后一秒。单看一版时可以切换宽窄屏。按 Esc 关闭，回桌可重新申请。
+
+回归先跑 `npm run build`、`npm run verify`。本轮另有 `npm run test:opening`、`npm run test:first`、`npm run test:preview` 和 `npm run measure:first`。有声录制用 `npm run film:first`，一分钟版取自完整录制。回归还修复了皮普多次转向后纸签背对镜头、难以点中的问题。操作与限制见 [README](README.md)，实测和已知问题见[验收](docs/ACCEPTANCE.md)。
+
 ## 皮普的签名
 
 双击 [PawOffice-Intro.html](PawOffice-Intro.html) 看独立片头。六枚工位徽章围住爪印，皮普翻身逐列点亮暖金与深蓝的像素字标，飞过头后折回给 i 补上爪印。约 6.7 秒落定，单眼跟随鼠标。点皮普或按空格重播。系统启用减少动态效果时先显示落定画面。
 
-片头使用工作室原有的 `src/assets/Pip.glb`，笔尖装在左滑橇。用 `npm run build` 生成离线页与清单，再跑 `node tools/check-intro.mjs`。本机[静音预览](src/evidence/intro/PawOffice-Intro.mp4)和[验收记录](docs/ACCEPTANCE.md)可供比较。片头目前独立播放，接入启动流程留待体验验收。
+片头使用工作室原有的 `src/assets/Pip.glb`，笔尖装在左滑橇。用 `npm run build` 生成离线页与清单，再跑 `node tools/check-intro.mjs`。本机[静音预览](src/evidence/intro/PawOffice-Intro.mp4)可供比较。首次进 `/#project` 或直接开 `Workshop.html` 时，工作线程实时绘制同一套片头。工坊准备期间徽章会停留，按 Esc 可跳过。独立片头依然可以单独重播。
 
 ## 本机工程试用
 
-双击 [Start-Workshop.cmd](Start-Workshop.cmd)，或 `npm start` 后进入 `/#project`。工作室全景也可按 2 点「接入工程」。先选「试用工程」创建一个免安装的专注钟，再试「单独试机」。工程副本、试机、备份和写回说明见 [README](README.md) 与 [验收](docs/ACCEPTANCE.md)。`Workshop.html` 保持离线，不能打开本地工程。
+从工作室全景按 2 点「接入工程」。要让模型自行处理专注钟，选「试用工程」。自选工程用「选择文件夹」。接入后可以先做「单独试机」。`Workshop.html` 保持离线，不能打开本地工程。
 
 真实项目的适配器在 `src/delivery.mjs`。初始化时只把本机选择入口注入在线工作室。改动需跑 `npm run verify`、`npm run test:cli` 与 `npm run test:delivery`。后者使用模拟编辑和本机真实测试，不产生模型费。请勿提交 `src/.local` 中的用户工程、备份、会话或模型输出。
 

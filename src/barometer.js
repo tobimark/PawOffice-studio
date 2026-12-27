@@ -4,7 +4,7 @@ import {lightWeather} from './engine/daylight.js'
 
 // Bolted to the right mullion. The station uses the same camera, materials,
 // depth and raycaster as the window, including while orbiting the train.
-export function barometer(stage,sound,review){
+export function barometer(stage,sound,review,opening){
   const root=new T.Group(),casework=new T.Group(),wheel=new T.Group()
   root.name='Windpost • WX 07'
   root.position.set(1.295,1.888,-1.978)
@@ -104,7 +104,7 @@ export function barometer(stage,sound,review){
   const canvas=stage.renderer.domElement
   let storage
   if(!review)try{storage=localStorage}catch{}
-  const clock=forecast(readWeather(storage),lightWeather(stage,sound),redraw)
+  const clock=forecast(readWeather(storage,opening?'sun':undefined),lightWeather(stage,sound),redraw)
   wheel.rotation.z=aim
   toggle.position.x=auto?18:-18
   function turn(key,by=1){

@@ -7,16 +7,20 @@ import {workshop} from './workshop.js'
 import {exercises} from './practice.js'
 import {codeDesk,codeHalo,reader,requests,readAnswers} from './terminal.js'
 import {currentChild} from './signals.js'
+import {opening} from './opening.js'
+import {releasePreview} from './preview-panel.js'
 
 const examples=['雾港七号台。设计两帧潮青色脉动心形灯，中心明暗交替。','金色的末班车穿过雾港，车灯一盏接一盏点亮。','让玫瑰红的星星在夜空中闪动。']
 const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
 const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
 const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:2,pixel:2,index:0}
 let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
-let pages,inflight,replyDraft,submission,modelDraft,deliveryRequest
+let pages,inflight,replyDraft,submission,modelDraft,deliveryRequest,granted
 let unsent=false
 function unlockRequest(){
   inflight?.abort()
+  if(granted)releasePreview(granted.ticket)
+  granted=null
   inflight=null
   submission=null
   deliveryRequest=null
@@ -65,6 +69,7 @@ function bindScroll(container){
 }
 const code=()=>state?.kind==='code'
 let firstView=location.hash.slice(1)
+let welcome=false,arrival
 let inspectBelt=false,trialId=null
 function reset(){
   ui.detail=ui.confirm=null
@@ -138,11 +143,15 @@ function aim(name,keep=false){
   const returning=code()&&where==='rack'&&name==='desk'&&ui.fromDesk?.id===state.id
   if(code()&&where==='desk'&&name==='rack')ui.fromDesk={mode:ui.mode,id:state.id}
   if(!keep)reset()
+  // Choosing the laptop during the greeting should land on the same
+  // project selector as waiting for Mica to lead the way.
+  if(arrival===state&&name==='desk')ui.mode='mount'
+  arrival=null
   if(returning&&!keep)ui.mode=ui.fromDesk.mode
   if(name!=='rack')ui.fromDesk=null
   if(name!=='desk')submission=null
   if(where==='body'&&name!=='body')room.body.inspect(ui.inspect=false)
-  const speed=review?.locked?0:where==='room'||name==='room'?1.21:1.04
+  const speed=review?.locked||keep&&ui.mode==='mount'&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:where==='room'||name==='room'?1.21:1.04
   if(where!==name||review?.locked)room.aim(name,speed)
   else if(name==='room')room.aim(name,.7)
   where=name
@@ -156,6 +165,7 @@ function apply(next,restore=false){
   // in another tab, a reconnection or a request for a later step must not pan.
   const ownBrief=submission&&next.seq===submission.seq+1&&next.brief===submission.brief
   const ownDelivery=deliveryRequest&&next.seq===deliveryRequest.seq+1&&(
+    deliveryRequest.action==='preview'?next.gate?.kind==='Preview':
     deliveryRequest.action==='verify'?next.gate?.manual:next.id===deliveryRequest.turn&&next.gate?.kind==='Apply')
   deliveryRequest=null
   if(ownBrief&&next.status==='permission'&&next.source!=='rehearsal'&&ui.draft.trim()===next.brief)unsent=false
@@ -170,7 +180,7 @@ function apply(next,restore=false){
   const picking=ui.mode==='mount'&&where==='desk'&&!next.delivery&&(old?.mounting||next.mounting)
   if(newIdentity||gateChanged||!restore&&next.status==='idle'||change&&!(active(old)&&active(next)))reset()
   if(picking)ui.mode='mount'
-  const newCartridge=code()&&next.delivery&&(!old?.delivery||next.project?.id!==old?.project?.id)
+  const newCartridge=code()&&next.delivery&&(!old?.delivery||next.project?.id&&next.project.id!==old?.project?.id)
   if(newCartridge){
     // Never carry a task or confidential draft from one project to another.
     if(old&&!old.delivery&&old.source!=='rehearsal')modelDraft=ui.draft
@@ -185,7 +195,8 @@ function apply(next,restore=false){
   }
   // Only a completed model turn consumes a project draft. Local checks and
   // delivery are independent, and declining a send restores the prior job.
-  const preserve=next.delivery&&(next.manualTest||old?.gate?.manual||old?.gate?.kind==='Apply'||old?.status==='permission')
+  const returningFromPreview=old?.gate?.kind==='Preview'
+  const preserve=next.delivery&&(next.manualTest||old?.gate?.manual||old?.gate?.kind==='Apply'||returningFromPreview||old?.status==='permission')
   if(code()&&next.status==='complete'&&change&&!preserve&&(next.source==='rehearsal'||!unsent)){
     ui.draft=next.source==='rehearsal'?exercises[ui.exercise][2]:''
   }
@@ -199,14 +210,28 @@ function apply(next,restore=false){
   if(code()&&restore&&newIdentity&&!unsent&&!next.manualTest&&next.source!=='rehearsal'&&next.brief&&!['idle','complete'].includes(next.status))ui.draft=next.brief
   if(!restore&&state.status==='idle'&&where==='rack')ui.connected=true
   if(!restore&&next.status==='approved'&&next.id!==trialId)ui.draft=''
-  room.update(state,restore)
+  room.update(state,restore||returningFromPreview)
+  if(granted)openGranted()
   if(firstView){
     const start=firstView
     firstView=''
     if(!busy(state)){
       if(start==='project'&&code()&&state.canMount&&state.config.backend==='claude'){
-        if(!state.delivery)ui.mode='mount'
-        return aim('desk',true)
+        const toDesk=()=>{
+          if(!state.delivery)ui.mode='mount'
+          aim('desk',true)
+        }
+        if(!welcome||state.delivery||state.mounting||state.status!=='idle')return toDesk()
+        room.helper.greet()
+        room.wave()
+        if(!room.helper.quiet)room.say('Mica','欢迎来工坊！到这边接单吧。')
+        // A deliberate change of view, a peer's action, or opening the
+        // field guide takes priority over the first trip to the laptop.
+        arrival=state
+        follow=setTimeout(()=>{
+          if(state===arrival&&where==='room'&&!pages.visible&&!room.helper.manual&&!disconnected)toDesk()
+        },1900)
+        return render()
       }
       if(start==='sky')return aim('sky')
       if(start==='visits')room.visit()
@@ -240,12 +265,25 @@ function apply(next,restore=false){
   render()
 }
 const error=text=>{msg=text;render()}
+// The POST response and the restored SSE snapshot can arrive in either
+// order. Only the approving tab may open the viewer for this exact revision.
+function openGranted(){
+  if(!granted||state.seq<granted.seq)return
+  const {seq,ticket}=granted
+  granted=null
+  if(disconnected||state.seq!==seq||where!=='halo'||pages.visible||room.helper.manual||!state.delivery||busy(state)){
+    releasePreview(ticket)
+    return
+  }
+  aim('desk')
+  pages.show(state,'web','desk',ticket)
+}
 async function send(action,kind){
   if(pending||disconnected||review?.playback||state.mounting)return
   const body={action,seq:state.seq}
   if(action==='start'){
     if(code()){
-      body.brief=ui.draft.trim()
+      body.brief=state.delivery?.lesson?state.delivery.example:ui.draft.trim()
       if(state.source==='rehearsal')body.scenario=exercises[ui.exercise][0]
     }else{
       const demo=inspectBelt&&state.config.backend==='archive'
@@ -256,7 +294,7 @@ async function send(action,kind){
     if(code())submission=body
   }else if(action==='configure')Object.assign(body,ui.patch)
   else if(action==='mount')body.kind=kind
-  else if(action==='deliver'||action==='verify')deliveryRequest={seq:body.seq,turn:state.id,action}
+  else if(['deliver','verify','preview'].includes(action))deliveryRequest={seq:body.seq,turn:state.id,action}
   else if(!['new','eject','reveal'].includes(action))body.id=state.id
   if(code()&&['approve','discard'].includes(action)){
     if(!state.gate||halo.querySelector('[data-ready]')?.dataset.request!==state.gate.id||pages.visible)return
@@ -273,7 +311,8 @@ async function send(action,kind){
   }
   // Acknowledgement belongs to the tab that actually sent the brief.
   // Never steal the camera on a peer's SSE, a rejected POST, or an answer.
-  const dispatched=code()&&action==='approve'&&state.status==='permission'&&where==='halo'
+  const dispatched=code()&&action==='approve'&&state.status==='permission'&&where==='halo'&&!state.delivery?.lesson
+  const openingPage=action==='approve'&&state.gate?.kind==='Preview'
   const pullBack=()=>{
     if(dispatched&&state.id===body.id&&where==='halo'&&!pages.visible&&!room.helper.manual)aim('room')
   }
@@ -294,12 +333,18 @@ async function send(action,kind){
   try{
     const reply=await fetch('/command',{method:'POST',signal:turn.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     if(!reply.ok)reason=reply.status===409?'状态已经变化，请重新核对。':'操作未完成，请检查输入与线路。'
+    else if(openingPage){
+      const {ticket}=await reply.json()
+      if(turn===inflight)granted={seq:body.seq+1,ticket}
+      else releasePreview(ticket)
+    }
   }catch{reason='未收到回应。请核对当前状态，再决定是否重试。'}
   finally{clearTimeout(timer)}
   if(turn!==inflight)return
   inflight=null
   pending=false
   if(!reason)pullBack()
+  if(granted)openGranted()
   if(reason&&submission===body)submission=null
   if(reason&&deliveryRequest?.seq===body.seq)deliveryRequest=null
   if(reason&&(body.seq===state.seq||body.request&&body.request===state.gate?.id))return error(reason)
@@ -324,7 +369,7 @@ function op(key){
       ui.mode='mount'
       return render()
     }
-    if(['demo','folder'].includes(key)&&ui.mode==='mount'&&state.canMount&&!state.delivery){
+    if(['demo','lesson','folder'].includes(key)&&ui.mode==='mount'&&state.canMount&&!state.delivery){
       room.tap('SendKey')
       return send('mount',key)
     }
@@ -332,7 +377,7 @@ function op(key){
       ui.confirm='eject'
       return render()
     }
-    if((key==='deliver'||key==='verify')&&state.delivery)return send(key)
+    if(['deliver','verify','preview'].includes(key)&&state.delivery)return send(key)
     if(key==='reveal'&&state.delivery?.reveal)return send('reveal')
   }
   if(key==='lamp'&&!busy(state)){
@@ -462,8 +507,21 @@ function pick(key){
   if(target&&(where!==target||target==='room'))aim(target)
   else if(!target&&where!=='room')aim('room')
 }
+const signature=opening(!review&&!old&&(OFFLINE?!firstView:firstView==='project'),PACK.assets.Pip)
 async function start(){
-  room=await createRoom({pack:PACK,onPick:pick,review,onPreference:render})
+  room=await createRoom({pack:PACK,onPick:pick,review,onPreference:render,opening:signature,sunrise:!!signature&&firstView==='project'})
+  const loading=document.getElementById('load')
+  const line=document.getElementById('bootStep')
+  async function ready(){
+    loading.style.setProperty('--progress',1)
+    line.textContent='工坊就绪'
+    welcome=await signature?.finish()
+  }
+  function enter(snapshot){
+    room.enter()
+    loading.hidden=true
+    apply(snapshot,true)
+  }
   pages=reader(room.tube,()=>{render()},aim)
   ;({desk,rack,halo}=room.glass)
   for(const node of [desk,rack,halo]){
@@ -549,21 +607,31 @@ async function start(){
   })
   if(OFFLINE){
     local=old?rehearsal(next=>apply(next)):workshop({push:next=>{if(!review?.playback)apply(next)},clock:review?.clock,now:review?.now})
-    apply(local.snapshot(),true)
+    await ready()
+    enter(local.snapshot())
     review?.connect({room,aim,op,apply,ui,exercises,snapshot:()=>local.snapshot(),dispatch:body=>local.dispatch(body)})
   }
   else{
     const stream=new EventSource('/events')
-    const loading=document.getElementById('load')
-    const line=document.getElementById('bootStep')
+    let first,starting
     line.textContent='同步工作室'
-    stream.addEventListener('restore',e=>{
-      apply(JSON.parse(e.data),true)
-      loading.hidden=true
-    })
-    stream.onmessage=e=>apply(JSON.parse(e.data))
+    function receive(e,restore=false){
+      const next=JSON.parse(e.data)
+      if(state)return apply(next,restore)
+      first=next
+      if(next.status!=='idle'||next.delivery||next.mounting)signature?.skip()
+      if(!starting)starting=ready().then(()=>{
+        starting=null
+        if(first)enter(first)
+      })
+    }
+    stream.addEventListener('restore',e=>receive(e,true))
+    stream.onmessage=e=>receive(e)
     stream.onerror=()=>{
       if(!state){
+        first=null
+        signature?.skip()
+        loading.hidden=false
         line.textContent=stream.readyState===EventSource.CLOSED?'未接通 · 请重新启动工坊':'线路中断 · 正在重连'
         return
       }
@@ -571,6 +639,5 @@ async function start(){
     }
     return
   }
-  document.getElementById('load').hidden=true
 }
-start().catch(e=>{console.error(e);document.getElementById('bootStep').textContent='场景初始化失败 · '+e.message})
+start().catch(e=>{signature?.skip();console.error(e);document.getElementById('bootStep').textContent='场景初始化失败 · '+e.message})

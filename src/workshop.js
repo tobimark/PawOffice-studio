@@ -3,6 +3,7 @@
 import {z} from 'zod'
 import {busy} from './roles.js'
 import {practice} from './practice.js'
+import {previewEntry,clockFault,canDeliver} from './delivery-state.js'
 
 const seq=z.int().nonnegative()
 const id=z.uuid()
@@ -10,7 +11,8 @@ const clean=z.string().trim().min(1).max(2000).regex(/^[^\p{Cc}\p{Cf}]*$/u)
 // A multi-line brief may contain code. Keep tabs, newlines and indentation.
 const brief=z.string().trim().min(1).max(2000).regex(/^(?:[^\p{Cc}\p{Cf}\p{Cs}]|[\n\r\t])+$/u)
 const command=z.discriminatedUnion('action',[
-  z.object({action:z.literal('mount'),kind:z.enum(['demo','folder']),seq}).strict(),
+  z.object({action:z.literal('mount'),kind:z.enum(['demo','lesson','folder']),seq}).strict(),
+  z.object({action:z.literal('preview'),seq}).strict(),
   z.object({action:z.literal('eject'),seq}).strict(),
   z.object({action:z.literal('deliver'),seq}).strict(),
   z.object({action:z.literal('reveal'),seq}).strict(),
@@ -32,7 +34,7 @@ const isQuestion=g=>g?.kind==='AskUserQuestion'
 
 // open() is injected only in the local server. Offline builds cannot construct
 // a native session, even if an operator forges a backend selection.
-export function workshop({open,mount,backend='archive',push=()=>{},models=[],defaultModel='',source='claude',clock,now=Date.now}={}){
+export function workshop({open,mount,grantPreview,backend='archive',push=()=>{},models=[],defaultModel='',source='claude',clock,now=Date.now}={}){
   if(backend==='claude'&&!open)throw Error('缺少主会话适配器。')
   const from=b=>b==='archive'?'rehearsal':source
   let state={...empty(),kind:'code',source:from(backend),seq:0,config:{backend,model:''},models:[...models],defaultModel}
@@ -56,6 +58,11 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
   function inspect(){
     try{return project?.inspect()??null}
     catch{return {error:state.delivery?'工程副本异常，请重新接入。':'样例目录已更改，无法读取。',files:[],test:null}}
+  }
+  function invalidPreview(restore){
+    const reason='副本已变化，预览已取消。请重新接入工程。'
+    change({...restore,project:{id:restore.project.id,error:reason,files:[],test:null},status:'failed',issue:'project',mountError:reason,reason})
+    return false
   }
   function progress(token,delta={}){
     if(owner!==token||token.signal.aborted)return
@@ -91,7 +98,7 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       state.delivery?result?.reason||'':!files?.test?.ok&&changed&&!error&&!cancelled?'当前文件没有通过本地验证，请看试机记录。':'')
     const reason=cancelled?'已停止。'+(files?.error?'无法核对副本，请检查文件。':changed?'本轮已完成的修改保留在'+(state.source==='rehearsal'?'演练':'隔离')+'副本中。':'本轮文件没有变化。'):
       error?.safeMessage||(unhandled?'还有未处理的请求，会话已终止。':'')||
-      (error?'本轮未完成。请检查 Claude Code 连接和模型。':'')||
+      (error?state.manualTest||state.delivery?.lesson?'本机操作未完成。请核对工程副本和运行环境。':'本轮未完成。请检查 Claude Code 连接和模型。':'')||
       (unfinished?'仍有操作没有收到结束凭据。':'')||invalid||result?.reason||''
     const status=cancelled?'cancelled':reason?'failed':'complete'
     // An earlier red instrument can still be visible when the provider
@@ -134,7 +141,8 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       const files=next.inspect()
       forget()
       project=next
-      change({...empty(),mounting:false,manualTest:false,delivery:next.delivery,project:files})
+      change({...empty(),mounting:false,manualTest:false,delivery:next.delivery,project:files,
+        source:next.delivery.lesson?'lesson':source})
     }catch(e){
       change({mounting:false,mountError:e.safeMessage||'无法读取工程，请选择可信的小型本地源码目录。'})
     }
@@ -150,6 +158,13 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       if(!ready||!state.delivery?.reveal)return false
       try{project.reveal();change({mountError:''})}
       catch{change({mountError:'无法打开原目录，请检查路径。'})}
+    }else if(c.action==='preview'){
+      const entry=previewEntry(state.project)
+      if(!ready||!grantPreview||!state.delivery||!entry)return false
+      try{project.describe(state.project.hash)}catch{return invalidPreview(state)}
+      prior=state
+      change({id:crypto.randomUUID(),status:'approval',queued:1,
+        gate:{kind:'Preview',...entry,hash:state.project.hash,id:crypto.randomUUID()}})
     }else if(c.action==='verify'){
       if(!ready||!state.delivery)return false
       try{
@@ -161,11 +176,10 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       }catch(e){change({mountError:e.safeMessage||'无法试机，请重新接入。'})}
     }else if(c.action==='deliver'){
       const p=state.project
-      if(!ready||!state.delivery||state.status!=='complete'||!p?.test?.ok||
-          p.hash!==p.test.hash||!p.files.some(f=>f.changed))return false
+      if(!ready||!canDeliver(state))return false
       change({status:'approval',mountError:'',gate:{kind:'Apply',id:crypto.randomUUID(),hash:p.hash},queued:1})
     }else if(c.action==='new'||c.action==='configure'||c.action==='eject'){
-      if(c.action==='eject'&&!state.delivery)return false
+      if(c.action==='eject'&&!state.delivery||state.delivery?.lesson&&c.action!=='eject')return false
       if(!ready)return false
       let config=state.config
       if(c.action==='configure'){
@@ -176,6 +190,7 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       change({...empty(),config,source:from(config.backend),...(mount?{delivery:null,mountError:'',manualTest:false}:{})})
     }else if(c.action==='start'){
       if(!ready||state.config.backend==='claude'&&c.scenario)return false
+      if(state.delivery?.lesson&&(state.turn||!clockFault(state.project)||c.brief!==state.delivery.example))return false
       scenario=c.scenario||'repair'
       const fresh={...empty(),turn:state.turn,id:crypto.randomUUID(),brief:c.brief,history:state.history,scenario:state.config.backend==='archive'?scenario:null}
       try{
@@ -204,7 +219,15 @@ export function workshop({open,mount,backend='archive',push=()=>{},models=[],def
       if(!gate||gate.id!==c.request)return false
       const allow=c.action==='approve'
       if(c.answers&&!isQuestion(gate))return false
-      if(gate.kind==='Apply'&&state.delivery&&!owner){
+      if(gate.kind==='Preview'&&state.delivery&&prior&&!owner){
+        const restore=prior
+        prior=null
+        if(allow){
+          try{project.describe(gate.hash)}catch{return invalidPreview(restore)}
+        }
+        change(restore)
+        if(allow)return {ticket:grantPreview(restore.project)}
+      }else if(gate.kind==='Apply'&&state.delivery&&!owner){
         const next={gate:null,queued:0,status:'complete'}
         if(allow){
           try{

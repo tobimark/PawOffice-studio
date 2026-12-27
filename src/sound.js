@@ -47,8 +47,9 @@ export function quietRoom(storage){
     try{storage?.setItem('paw.sound',JSON.stringify({mode,mix,track}))}catch{}
     unlock();setLevel();event('switch');return mode
   }
-  // Opening the OS device can take hundreds of milliseconds. Do it while
-  // the shaders compile, leaving audio disconnected until an actual gesture.
+  // Open before submitting the room shaders. In cold Chrome the synchronous
+  // constructor can otherwise block input for the whole compilation.
+  // No output is connected until an actual gesture.
   function prepare(){
     if(ac||!globalThis.AudioContext)return
     try{
