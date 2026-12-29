@@ -61,6 +61,10 @@ export function fittings(stage){
   halo.style.width='784px'
   halo.style.height='454px'
   const field=new CSS3DObject(halo)
+  // Share the projection's focus and input lock, without CSS3D text scaling.
+  const order=document.createElement('div')
+  order.id='orderHost'
+  document.body.append(order)
   field.position.set(.059,1.86,5.24)
   field.rotation.x=-.14
   field.scale.setScalar(.0046)
@@ -92,6 +96,8 @@ export function fittings(stage){
       field.visible=front==='halo'
       halo.classList.toggle('near',field.visible)
       halo.inert=!field.visible
+      order.classList.toggle('near',field.visible)
+      order.inert=!field.visible
       for(const row of rows){
         row.dom.classList.toggle('near',row.id===front)
         row.dom.inert=row.id!==front
@@ -120,5 +126,5 @@ export function fittings(stage){
     }
     for(const k of keys)hot.roots.set(k.node,k.key)
   }
-  return {draw,desk,rack,halo,attach,tap,lid}
+  return {draw,desk,rack,halo,order,attach,tap,lid}
 }

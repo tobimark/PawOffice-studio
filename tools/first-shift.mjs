@@ -76,7 +76,7 @@ const check=async name=>{
 }
 const desk=()=>p.locator('#desk.near').waitFor()
 const gate=async kind=>{
-  await p.locator('#halo.near [data-ready]').waitFor()
+  await p.locator(':is(#halo,#orderHost).near [data-ready]').waitFor()
   assert.equal(job.gate?.kind,kind)
   await hold(1600)
 }

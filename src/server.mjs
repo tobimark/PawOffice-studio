@@ -63,7 +63,7 @@ export async function listen({dir=file('.local/'),open=openClaude,port=0,observe
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' blob: data:; img-src blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; connect-src 'self' blob: data:; img-src blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     if('http://'+req.headers.host!==origin||req.headers.origin&&req.headers.origin!==origin)return end(403)
     if(req.method==='GET'){
       if(req.url==='/'){

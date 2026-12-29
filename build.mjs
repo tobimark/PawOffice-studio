@@ -15,7 +15,7 @@ function include(folder,recursive){
     if(entry.name.startsWith('.')||entry.name==='__pycache__')continue
     const path=folder+'/'+entry.name
     if(entry.isDirectory()&&recursive)include(path,true)
-    if(entry.isFile()&&/\.(?:js|mjs|css|html|json|txt|md|glb|blend|py)$/.test(entry.name))paths.push(path)
+    if(entry.isFile()&&/\.(?:js|mjs|css|html|json|txt|md|woff2|glb|blend|py)$/.test(entry.name))paths.push(path)
   }
 }
 include('src',false)

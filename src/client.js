@@ -7,6 +7,7 @@ import {workshop} from './workshop.js'
 import {exercises} from './practice.js'
 import {codeDesk,codeHalo,reader,requests,readAnswers} from './terminal.js'
 import {currentChild} from './signals.js'
+import {mountChassis} from './order-chassis.js'
 import {opening} from './opening.js'
 import {releasePreview} from './preview-panel.js'
 
@@ -14,7 +15,7 @@ const examples=['雾港七号台。设计两帧潮青色脉动心形灯，中心
 const review=OFFLINE&&typeof REVIEW!=='undefined'?REVIEW:null
 const old=LEGACY||!review&&OFFLINE&&['#lamp','#line'].includes(location.hash)
 const ui={draft:old?examples[0]:OFFLINE?exercises[0][2]:requests[0],exercise:0,full:true,mode:'main',ledger:false,detail:null,audio:2,pixel:2,index:0}
-let state,where='room',room,desk,rack,halo,local,msg='',disconnected=false,pending=false,preview,example=0,follow
+let state,where='room',room,desk,rack,halo,order,local,msg='',disconnected=false,pending=false,preview,example=0,follow
 let pages,inflight,replyDraft,submission,modelDraft,deliveryRequest,granted
 let unsent=false
 function unlockRequest(){
@@ -37,7 +38,7 @@ function arm(node){
   function check(time){
     // CSS3DRenderer attaches the whole projection to the document only
     // when it is visible. Its current panel is already a child of halo.
-    if(!halo.contains(node))return
+    if(!halo.contains(node)&&!order.contains(node))return
     if(!room.settled||!halo.classList.contains('near')||disconnected||pending||pages.visible)since=undefined
     else since??=time
     if(since==null||time-since<550)return requestAnimationFrame(check)
@@ -111,14 +112,23 @@ function render(){
   }
   put(desk,where==='body'?bodyView(ui,code()&&busy(state)):(code()?codeDesk:deskView)(state,ui,where==='desk'))
   put(rack,rackView(state,ui,where==='rack'))
-  put(halo,(code()?codeHalo:haloView)(state,ui,where==='halo'))
-  if(code()&&!review?.playback)arm(halo.querySelector('main[data-request]'))
+  const panel=(code()?codeHalo:haloView)(state,ui,where==='halo')
+  const ticket=panel.startsWith('<main id="order"')
+  halo.hidden=ticket
+  put(halo,ticket?'':panel)
+  put(order,ticket?panel:'')
+  if(ticket)mountChassis(order.firstElementChild)
+  if(code()&&!review?.playback)arm((ticket?order:halo).querySelector('main[data-request]'))
   if(rack.querySelector('.choices'))listModels(rack,state,ui)
   preview=halo.querySelector('canvas')?.getContext('2d')
   if(preview)lampDisplay(preview,state.design,performance.now()/1000)
-  for(const node of [desk,rack,halo]){
+  for(const node of [desk,rack,halo,order]){
     node.toggleAttribute('data-lost',disconnected)
-    if(msg){
+    if(msg&&node===order&&ticket){
+      node.querySelector('.slot').textContent=msg
+      node.querySelector('.gate-pair').innerHTML='<button class="key ok" data-op="main">返回</button>'
+      node.dataset.obscured='yes'
+    }else if(msg){
       const area=node.querySelector('.content')
       if(area){
         node.dataset.obscured='yes'
@@ -297,7 +307,7 @@ async function send(action,kind){
   else if(['deliver','verify','preview'].includes(action))deliveryRequest={seq:body.seq,turn:state.id,action}
   else if(!['new','eject','reveal'].includes(action))body.id=state.id
   if(code()&&['approve','discard'].includes(action)){
-    if(!state.gate||halo.querySelector('[data-ready]')?.dataset.request!==state.gate.id||pages.visible)return
+    if(!state.gate||(halo.hidden?order:halo).querySelector('[data-ready]')?.dataset.request!==state.gate.id||pages.visible)return
     body.request=state.gate.id
     if(state.status==='question'&&action==='approve'){
       body.answers=readAnswers(halo,state.gate)
@@ -523,8 +533,8 @@ async function start(){
     apply(snapshot,true)
   }
   pages=reader(room.tube,()=>{render()},aim)
-  ;({desk,rack,halo}=room.glass)
-  for(const node of [desk,rack,halo]){
+  ;({desk,rack,halo,order}=room.glass)
+  for(const node of [desk,rack,halo,order]){
     node.addEventListener('click',e=>{
       const button=e.target.closest('button')
       if(room.helper.manual){

@@ -1,3 +1,4 @@
+import {writeOrder} from './order.js'
 import {clean,gap,b,btn,section,title,hint,back} from './displays.js'
 import {active,busy,names,seats,steps,needsDecision,stationFor} from './roles.js'
 import {exercises} from './practice.js'
@@ -295,14 +296,7 @@ export function codeHalo(s,ui,close){
       hint('<span class="warn">请核对副本和改动，仅批准可信内容。</span>')+
       hint(gate.manual?'仅检查本机副本。草稿不会发出，不会自动修复或写回原件。':gate.repair?'失败将发日志给米卡修复一次，另计 $'+clean(gate.budget||'0.60')+' CLI 预算。复测需再确认。':'完成后回桌边收取结果。'),
       gate.manual?'取消':'跳过','运行试机',b('sample','看文件')+b('diff','看改动'))
-    if(s.delivery&&gate.kind==='Apply'){
-      const list=changes(s)
-      return decision(title('写回原件　/　'+list.length+' 份改动')+
-        '<div class="check-list" tabindex="0">'+clean(s.delivery.location)+'<br>'+
-        list.map(f=>'<div class="'+(f.created?'plus':'ink')+'">'+(f.created?'＋ 新增　':'↻ 覆盖　')+clean(f.name)+'</div>').join('')+'</div>'+
-        hint(inspection(reply(s))+'。将按清单在原目录新增或覆盖文件，请先看完整差异。'),
-        '暂不交付','确认写回',b('tests','试机记录')+b('diff','完整差异'))
-    }
+    if(s.delivery&&gate.kind==='Apply')return writeOrder(s,changes(s))
     return decision(title((offline&&!s.replay?'模拟':'')+(gate.kind==='Write'?'写入':'修改')+'　'+clean(gate.file))+
       hint('米卡　/　'+gate.kind+'　·　'+(s.replay?'只读回放':offline||s.source==='controller'?'仅改内存预览':'仅此隔离副本　#'+clean(gate.hash?.slice(0,8))))+
       preview(gate.preview.lines)+hint(s.replay?'仅重现当时的提议，可查看完整差异。':offline||s.source==='controller'?'演练不会写入磁盘。':'同意后由 Claude Code 写入。拒绝后可继续收到答复。'),

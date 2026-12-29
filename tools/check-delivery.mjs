@@ -39,7 +39,7 @@ const wait=ms=>p.waitForTimeout(ms)
 const shot=async name=>{await wait(350);await p.screenshot({path:join(out,name+'.png')});console.log(name,job?.status,job?.gate?.kind)}
 const pick=async key=>{await p.locator('.near [data-op="'+key+'"]').first().click();await wait(220)}
 const status=key=>p.locator('body[data-status="'+key+'"]').waitFor({timeout:45000})
-const gate=async()=>{await p.locator('#halo.near [data-ready]').waitFor()}
+const gate=async()=>{await p.locator(':is(#halo,#orderHost).near [data-ready]').waitFor()}
 const focus=async (k,id)=>{await p.keyboard.press(k);await p.locator('#'+id+'.near').waitFor();await wait(400)}
 const read=async(key,pattern)=>{
   await pick(key)

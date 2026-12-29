@@ -1,0 +1,45 @@
+@font-face{font-family:OrderHan;src:url(data:font/woff2;base64,FONT_Han)}
+@font-face{font-family:OrderMono;src:url(data:font/woff2;base64,FONT_Mono)}
+#orderHost:not(.near),body.reading #orderHost{display:none}
+#order{position:fixed;left:24px;bottom:20px;z-index:9;font:16px OrderHan;letter-spacing:0;font-variant-numeric:tabular-nums;color:#182936}
+#order{width:568px;height:444px;isolation:isolate;filter:drop-shadow(0 6px 0 #050c13a8) drop-shadow(2px 11px 10px #000a)}
+#chassis{width:568px;height:444px;image-rendering:pixelated;position:absolute;inset:0}
+#order *{letter-spacing:0;font-weight:400}
+#order .paper{position:absolute;top:6px;left:60px;width:446px;height:144px;padding:10px 26px;background:linear-gradient(90deg,#9f795650,transparent 8%,#fff5d11f 86%,#ffe6ac45),linear-gradient(174deg,#e7d1ac,#fff0cc 48%,#f5e0ba 70%,#c7a175);box-shadow:inset 0 -8px #90643e4d,inset 0 -12px #a9734326;clip-path:polygon(0 0,100% 0,100% 78%,90% 78%,90% 100%,10% 100%,10% 78%,0 78%)}
+#order .paper:after,#order .paper:before{content:"";position:absolute;top:12px;bottom:26px;width:7px;background:repeating-linear-gradient(to bottom,#4d4336 0 6px,#fff9dc 6px 8px,transparent 8px 16px)}
+#order .paper:before{left:6px}#order .paper:after{right:6px}
+#order header{display:flex;gap:12px;align-items:center;font:15px OrderMono,OrderHan;color:#715338}
+#order header b{font:16px OrderMono;letter-spacing:1px}
+#order h2{font:28px/36px OrderHan;margin:1px 0 0;color:#18252c}
+#order .stamp{position:absolute;right:32px;top:22px;border:3px double #ad4927;color:#a33c1b;font:19px OrderHan;letter-spacing:3px;transform:rotate(-6deg);padding:1px 5px 2px 8px}
+#order .path{font:15px/24px OrderMono;color:#48545a}
+#order .files{border-top:2px dashed #99775275;margin-top:4px;padding-top:4px;text-align:center;font:16px OrderHan}
+#order .files b{font:18px OrderMono;margin-left:14px}
+#order .slot{position:absolute;top:164px;left:56px;width:454px;height:122px;padding:10px 12px;color:#f4e4ba;background:repeating-linear-gradient(#05141a14 0 2px,transparent 2px 4px);box-shadow:inset 0 6px 13px #0008,inset 0 -2px #237579}
+#order .strip{display:flex;align-items:center;gap:8px;margin:0 4px 5px;border-bottom:1px solid #466367;padding-bottom:6px;font:14px OrderHan;color:#a2bdb9}
+#order .strip b{font:17px OrderMono;color:#ffd180}
+#order .strip strong{font:15px OrderMono,OrderHan;color:#98f5d5;margin-left:auto}
+#order code{display:block;white-space:pre;font:17px/32px OrderMono;padding-left:5px}
+#order .minus{color:#ffafa0;background:#512c2a9e}
+#order .plus{color:#9df1c6;background:#184b40b8}
+#order .key{background:none;border:0;position:absolute;top:344px;height:47px;padding:0;font:18px OrderHan;cursor:pointer;color:#16222b}
+#order button:focus-visible,#order button:hover{outline:2px solid #fff1bb;outline-offset:1px}
+#order .close{left:50px;width:64px;font:17px OrderMono}
+#order .no{left:231px;width:124px;color:#fff2d6;text-shadow:0 2px #112231}
+#order .ok{left:369px;width:146px;color:#462609;font-size:19px}
+#order .key:active{transform:translateY(4px)}
+#order small{position:absolute;left:122px;top:378px;font:12px OrderHan;color:#b7cbc8}
+@media(max-width:1199px),(max-height:700px){#order{transform-origin:bottom left;scale:.78}}
+#order .paper{background-blend-mode:multiply;box-shadow:inset 0 2px #fff6d8,inset 0 -4px #815e43,inset 0 -8px #be9c74,inset 0 -14px #c09a6466,inset 0 -17px #aa774523}
+#order .paper .files:after,#order .paper .files:before{content:"";position:absolute;bottom:0;width:55px;height:39px;background:linear-gradient(135deg,transparent 8%,#65442250 10%,#342a1d88 70%)}
+#order .paper .files:after{right:0}#order .paper .files:before{left:-4px}
+#order .strip strong.passed:before{content:"";display:inline-block;width:7px;height:7px;background:#8ff9de;box-shadow:0 0 7px #57e4ba;margin:0 9px 2px 0}
+#order .path,#order .files,#order .strip b,#order code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#order .path{direction:rtl;text-align:left;unicode-bidi:plaintext}
+#order .files{margin-inline:24px}
+#order .strip button{background:none;color:inherit;padding:0;border:none;font:inherit;cursor:pointer;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#order .strip button:last-child{margin-left:auto}
+#order .strip strong:not(.passed){color:#ffcf91}
+#order button:disabled{cursor:default;opacity:.6}
+#orderHost[data-lost] #order{filter:grayscale(1)}
+@media(max-width:500px){#order{left:8px;scale:.58}}

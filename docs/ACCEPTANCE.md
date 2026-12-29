@@ -1,5 +1,13 @@
 # 工作室验收
 
+## 2026-12-29 · REQ-01 写入审批
+
+Chrome 159，1920 × 1080。本机专注钟教学使用预设修复和真实 Node 检查。写入前原件仍含 `<= 2`，确认后变为 `<= 0`，交付页实跑归零。核对[实机工单](../src/evidence/req01-side/live/approved.png)和[分段帧间隔](../src/evidence/req01-side/live/measure.json)，两份本机证据不进入 Git。
+
+从点击交付到可操作共 101 帧，中位数 16.7 ms，P95 16.8 ms，最长 116.7 ms。工单展示期间采样 109 帧，中位数 16.7 ms，P95 和最长均为 16.8 ms。展示段不含打开过程和截图。单元测试覆盖路径与源码转义、仅静态检查、过期检查结果和纯插入差异。
+
+另用本机模型桩走非教学交付。进入完整差异后返回，收起工单，按 3 重新打开，选「暂不写入」，确认原件仍含 `<= 2`。再次申请交付，查看试机记录并确认写入，原件更新为 `<= 0`。
+
 ## 2026-12-28 · 第一份委托，修好潮汐专注钟
 
 [一分钟短片](../src/evidence/first-shift/PawOffice-First-Shift-Short.mp4) · [完整实录](../src/evidence/first-shift/PawOffice-First-Shift.mp4) · [交付后的专注钟](../src/evidence/first-shift/focus/index.html) · [启动工作室](../Start-Workshop.cmd)

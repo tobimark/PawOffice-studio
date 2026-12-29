@@ -179,7 +179,7 @@ export function guidance(job,{lost=false,more=false,manual=false,place='room',sl
     if(job.gate?.kind==='Check')return card('ask','halo',here?
       '核对副本与改动后，再决定是否运行本机试机。跳过会保留副本。':'工程副本等你确认试机，跟我到中央台。',...(here?[diff,files,room]:[['halo','确认试机']]))
     if(job.gate?.kind==='Apply')return card('ask','halo',here?
-      '确认写回会覆盖原目录里的对应文件。请先核对清单，拿不准就暂不交付。':'请到投影台核对写回清单。',...(here?[diff,log,room]:[['halo','核对交付']]))
+      '确认写入会在原目录新增或覆盖文件。请先看完整差异，拿不准就选暂不写入。':'请到投影台核对写回清单。',...(here?[diff,log,room]:[['halo','核对交付']]))
   }
   if(manual&&place==='halo'&&needsDecision(job)){
     const offline=job.source==='rehearsal'

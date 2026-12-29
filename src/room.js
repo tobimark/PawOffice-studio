@@ -125,6 +125,11 @@ export async function createRoom({pack,onPick,review,onPreference,opening,sunris
     const {status,attempt,design,published}=snapshot
     const code=snapshot.kind==='code'
     const first=!job.kind
+    const writing=!!snapshot.delivery&&snapshot.gate?.kind==='Apply'
+    if(writing!==(!!job.delivery&&job.gate?.kind==='Apply')){
+      shots.halo=writing?[-3.66,5.2,12.21,-1.12,.96,5.18,39]:views.halo.slice()
+      if(frame.name==='halo'&&!tube.active)frame.aim('halo',.65)
+    }
     helper.update(snapshot,restore)
     const newTurn=job.id!==snapshot.id||job.turn!==snapshot.turn
     const change=newTurn||job.status!==status

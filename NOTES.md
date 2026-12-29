@@ -1,5 +1,9 @@
 # 潮汐工坊交接
 
+## 2026-12-29 · REQ-01 写入审批
+
+在本机工作室完成专注钟教学，点「交付」后左下角会出现写入单。点「完整差异」核对原目录和全部改动，点检查结果看试机记录。Esc 收起，待决请求保留。「暂不写入」结束本次审批，「确认写入」才会写回原件。离线页没有写回入口。
+
 ## 2026-12-28 · 第一份委托
 
 双击 [Start-Workshop.cmd](Start-Workshop.cmd)，到米卡的笔记本点「开始教学」。只用新建的专注钟和明示的预设修复，真实执行 Node 测试、Chrome 预览、备份和写回。无需配置或调用模型。可先看[一分钟短片](src/evidence/first-shift/PawOffice-First-Shift-Short.mp4)、[未剪实录](src/evidence/first-shift/PawOffice-First-Shift.mp4)、[关键一秒](src/evidence/first-shift/final-second.png)和[交付后的专注钟](src/evidence/first-shift/focus/index.html)。实拍与临时工程不进入 Git。

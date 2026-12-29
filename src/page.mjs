@@ -53,6 +53,7 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
   })))
   const pack={assets,...JSON.parse(read('lighting.json'))}
   const license=read('../node_modules/zod/LICENSE').trim().replaceAll('\r','')
+  const fonts=local?'':['SourceHanSans','Plex'].map(name=>read('assets/order/'+name+'-LICENSE.txt')).join('\n')
   const header=read('licenses.txt')+'\n/*!'+license+'*/\nconst PACK='+JSON.stringify(pack)+';'
   async function compile(name){
     const bundle=await rolldown({input:fileURLToPath(file(name)),platform:'browser'})
@@ -65,6 +66,7 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
   const [script,worker]=await Promise.all([compile('client.js'),compile('signature-worker.js')])
   const template=read('./engine/index.html')
   const style=read('./engine/style.css')+read('panel.css')+read('terminal.css')+read('desk.css')
+  const orderStyle=local?'':'/*!'+fonts+'*/\n'+read('order.css').replace(/FONT_(Han|Mono)/g,(_,name)=>readFileSync(file('assets/order/'+name+'.woff2')).toString('base64'))
   const labStyle=lab?read('lab.css'):''
   let instrumentation=''
   if(lab){
@@ -76,7 +78,7 @@ export async function bundlePages(local=false,{legacy=false,lab=false,take}={}){
   const client=('const SIGNATURE='+JSON.stringify(worker)+';\n'+script).replaceAll('</script','<\\/script')
   function render(trial){
     const flags='const OFFLINE='+!!(trial||local)+', LEGACY='+!!(!trial&&legacy)+';'
-    return template.replace('/*STYLE*/',()=>style+(trial?'':labStyle))
+    return template.replace('/*STYLE*/',()=>style+(trial?'':orderStyle+labStyle))
       .replace('/*APP*/',()=>header+'\n'+flags+'\n'+(trial?'':instrumentation)+'\n'+client)
   }
   const html=render(false)
